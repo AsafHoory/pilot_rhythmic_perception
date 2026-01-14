@@ -1,4 +1,4 @@
-function pleasure_data = get_discrete_pleasure_rating_custom(audio_data, sample_rate, window, windowRect, volume, custom_rating_times, song_duration)
+function pleasure_data = get_discrete_pleasure_rating_custom(audio_data, sample_rate, window, windowRect, volume, custom_rating_times, song_duration, bpm)
 % GET_DISCRETE_PLEASURE_RATING_CUSTOM - Discrete rating with custom timing
 %
 % Same as get_discrete_pleasure_rating but uses custom rating times instead
@@ -12,6 +12,7 @@ function pleasure_data = get_discrete_pleasure_rating_custom(audio_data, sample_
 %   volume              - Audio volume 0-1
 %   custom_rating_times - Array of times (seconds) when to show rating prompts
 %   song_duration       - Total duration to play (seconds)
+%   bpm                 - Beats per minute (for metronome generation)
 %
 % Output:
 %   pleasure_data - Struct with ratings, timestamps, response_times
@@ -27,8 +28,11 @@ function pleasure_data = get_discrete_pleasure_rating_custom(audio_data, sample_
     black = [0 0 0];
     gray = [100 100 100];
     
-    % Rating times from input
-    rating_times = custom_rating_times;
+    % Generate metronome audio
+    [metronome_audio, metronome_duration] = generate_metronome_audio(bpm, 8, sample_rate);
+    
+    % Rating times from input (shifted by metronome duration)
+    rating_times = custom_rating_times + metronome_duration;
     num_ratings = length(rating_times);
     
     fprintf('Custom rating: %d prompts at times: ', num_ratings);
@@ -39,6 +43,7 @@ function pleasure_data = get_discrete_pleasure_rating_custom(audio_data, sample_
     pleasure_data.ratings = [];
     pleasure_data.timestamps = [];
     pleasure_data.response_times = [];
+    pleasure_data.metronome_duration = metronome_duration;  % Store for data analysis
     
     ratings_collected = false(1, num_ratings);
     
@@ -60,7 +65,10 @@ function pleasure_data = get_discrete_pleasure_rating_custom(audio_data, sample_
     InitializePsychSound(1);
     pahandle = PsychPortAudio('Open', [], 1, 1, sample_rate, 1);
     PsychPortAudio('Volume', pahandle, volume);
-    PsychPortAudio('FillBuffer', pahandle, audio_data');
+    
+    % Concatenate metronome and song audio
+    combined_audio = [metronome_audio; audio_data(:)];
+    PsychPortAudio('FillBuffer', pahandle, combined_audio');
     
     % Start audio
     PsychPortAudio('Start', pahandle, 1, 0, 1);
@@ -72,8 +80,9 @@ function pleasure_data = get_discrete_pleasure_rating_custom(audio_data, sample_
     prompt_start_time = 0;
     rating_timeout = 3.0;
     
-    % Main loop
-    while (GetSecs - start_time) < song_duration
+    % Main loop - runs for metronome + song duration
+    total_duration = metronome_duration + song_duration;
+    while (GetSecs - start_time) < total_duration
         current_time = GetSecs - start_time;
         
         % Check if we should show a rating prompt
@@ -120,7 +129,9 @@ function pleasure_data = get_discrete_pleasure_rating_custom(audio_data, sample_
                 elseif keyCode(key5)
                     rating_value = 5;
                 elseif keyCode(escapeKey)
-                    break;
+                    ShowCursor;
+                    sca;  % Close PsychToolbox window
+                    error('User aborted experiment (ESC pressed)');
                 end
             end
             
@@ -174,7 +185,9 @@ function pleasure_data = get_discrete_pleasure_rating_custom(audio_data, sample_
         if ~showing_rating_prompt
             [~, ~, keyCode] = KbCheck(-1);
             if keyCode(escapeKey)
-                break;
+                ShowCursor;
+                sca;  % Close PsychToolbox window
+                error('User aborted experiment (ESC pressed)');
             end
         end
         

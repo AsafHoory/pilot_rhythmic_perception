@@ -207,7 +207,9 @@ function tapping_data = run_part2_tapping(window, windowRect, song_list, params)
             [keyDown, ~, keyCode] = KbCheck(-1);
             if keyDown && keyCode(escapeKey)
                 PsychPortAudio('Stop', pahandle);
-                break;
+                ShowCursor;
+                sca;  % Close PsychToolbox window
+                error('User aborted experiment (ESC pressed)');
             end
             
             WaitSecs(0.001);

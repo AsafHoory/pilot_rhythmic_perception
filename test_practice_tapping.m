@@ -142,7 +142,9 @@ function test_practice_tapping()
                 % Escape
                 [keyDown, ~, keyCode] = KbCheck(-1);
                 if keyDown && keyCode(KbName('ESCAPE'))
-                    break;
+                    ShowCursor;
+                    sca;  % Close PsychToolbox window
+                    error('User aborted experiment (ESC pressed)');
                 end
                 
                 WaitSecs(0.001);

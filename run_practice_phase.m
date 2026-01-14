@@ -98,16 +98,8 @@ function practice_data = run_practice_phase(window, windowRect, dirs, config, vo
         
         show_ptb_text(window, windowRect, 'יש ללחוץ על רווח בשביל להתחיל', true, 40);
         
-        % Show "Get ready" screen and play metronome
-        Screen('FillRect', window, [255 255 255]);
-        Screen('TextSize', window, 36);
-        DrawFormattedText(window, reverse_hebrew('הקשיבו למטרונום...'), 'center', 'center', [0 0 0]);
-        Screen('Flip', window);
-        
-        % Play metronome (8 beats at the correct BPM)
-        play_metronome(rating_bpm, 8, volume, Fs);
-        
         % Run practice rating with only 2 prompts at 0.25 and 0.75 of duration
+        % Note: Metronome is now concatenated within the rating function
         pleasure_data = run_practice_rating_trial(y, Fs, window, windowRect, volume, rating_bpm, rating_num_beats);
         
         % Save practice rating data
@@ -228,7 +220,9 @@ function practice_data = run_practice_phase(window, windowRect, dirs, config, vo
             midi_device = mididevice(1);
             midireceive(midi_device);
             
-            % Show "Get ready" screen
+            % Show "Get ready" screen and play metronome
+            % Note: For tapping practice, metronome is still played separately
+            % because participants need to hear it before tapping task
             Screen('FillRect', window, [255 255 255]);
             Screen('TextSize', window, 36);
             DrawFormattedText(window, reverse_hebrew('הקשיבו למטרונום...'), 'center', 'center', [0 0 0]);
@@ -474,7 +468,9 @@ function tap_times = run_practice_tapping_trial(window, windowRect, audio_data, 
         % Escape key
         [keyDown, ~, keyCode] = KbCheck(-1);
         if keyDown && keyCode(escapeKey)
-            break;
+            ShowCursor;
+            sca;  % Close PsychToolbox window
+            error('User aborted experiment (ESC pressed)');
         end
         
         WaitSecs(0.001);
@@ -502,12 +498,15 @@ function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, wind
     black = [0 0 0];
     gray = [100 100 100];
     
+    % Generate metronome audio
+    [metronome_audio, metronome_duration] = generate_metronome_audio(bpm, 8, sample_rate);
+    
     % Calculate song duration from BPM and beats
     ibi = 60 / bpm;
     song_duration = num_beats * ibi;
     
-    % Rating times: 0.25 and 0.75 of duration
-    rating_times = [0.25 * song_duration, 0.75 * song_duration];
+    % Rating times: 0.25 and 0.75 of duration (shifted by metronome duration)
+    rating_times = [0.25 * song_duration, 0.75 * song_duration] + metronome_duration;
     num_ratings = 2;
     
     fprintf('Practice rating: duration=%.2fs, prompts at %.2fs and %.2fs\n', ...
@@ -538,7 +537,10 @@ function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, wind
     InitializePsychSound(1);
     pahandle = PsychPortAudio('Open', [], 1, 1, sample_rate, 1);
     PsychPortAudio('Volume', pahandle, volume);
-    PsychPortAudio('FillBuffer', pahandle, audio_data');
+    
+    % Concatenate metronome and song audio
+    combined_audio = [metronome_audio; audio_data(:)];
+    PsychPortAudio('FillBuffer', pahandle, combined_audio');
     
     % Start audio
     PsychPortAudio('Start', pahandle, 1, 0, 1);
@@ -550,8 +552,9 @@ function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, wind
     prompt_start_time = 0;
     rating_timeout = 3.0;
     
-    % Main loop
-    while (GetSecs - start_time) < song_duration
+    % Main loop - runs for metronome + song duration
+    total_duration = metronome_duration + song_duration;
+    while (GetSecs - start_time) < total_duration
         current_time = GetSecs - start_time;
         
         % Check if we should show a rating prompt
@@ -597,7 +600,9 @@ function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, wind
                 elseif keyCode(key5)
                     rating_value = 5;
                 elseif keyCode(escapeKey)
-                    break;
+                    ShowCursor;
+                    sca;  % Close PsychToolbox window
+                    error('User aborted experiment (ESC pressed)');
                 end
             end
             
@@ -646,7 +651,9 @@ function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, wind
         if ~showing_rating_prompt
             [~, ~, keyCode] = KbCheck(-1);
             if keyCode(escapeKey)
-                break;
+                ShowCursor;
+                sca;  % Close PsychToolbox window
+                error('User aborted experiment (ESC pressed)');
             end
         end
         
