@@ -1,0 +1,8 @@
+Results/
+Stimuli/
+Original_stimuli_not_for_experiemnt/
+Practice_stimuli/
+Calibration_stimuli/
+FL_files_for_experiment/
+Wav_files_for_experiment/
+*.asv

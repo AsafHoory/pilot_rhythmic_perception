@@ -1,0 +1,658 @@
+function practice_data = run_practice_phase(window, windowRect, dirs, config, volume)
+% RUN_PRACTICE_PHASE - Practice phase before main experiment
+%
+% Filename formats:
+%   - Without metronome: "Practice1_no_metronome_130BPM_20beats.wav"
+%   - With metronome: "Practice1_with_metronome_20beats_130BPM.wav"
+%
+% Rating practice: Uses ONE file without metronome
+% Tapping practice: Uses ALL files - first with_metronome, then no_metronome
+%
+% Inputs:
+%   window      - PTB window pointer
+%   windowRect  - Screen rectangle
+%   dirs        - Directory paths struct
+%   config      - Experiment configuration struct
+%   volume      - Calibrated volume level
+%
+% Output:
+%   practice_data - Struct with practice rating and tapping data
+
+    % Initialize output
+    practice_data = struct();
+    practice_data.rating = struct();
+    practice_data.tapping = struct();
+
+    %% === LOAD AND CATEGORIZE PRACTICE STIMULI ===
+    all_practice_files = dir(fullfile(dirs.practice, '*.wav'));
+    
+    if isempty(all_practice_files)
+        warning('No practice files found in: %s', dirs.practice);
+        show_ptb_text(window, windowRect, ...
+            'אין קבצי תרגול זמינים.\n\nמדלגים על שלב התרגול.', true, 32);
+        return;
+    end
+    
+    % Separate files into with_metronome and no_metronome categories
+    no_metronome_files = [];
+    with_metronome_files = [];
+    no_metronome_count = 0;
+    with_metronome_count = 0;
+    
+    for i = 1:length(all_practice_files)
+        filename_lower = lower(all_practice_files(i).name);
+        if contains(filename_lower, 'no_metronome')
+            no_metronome_count = no_metronome_count + 1;
+            no_metronome_files(no_metronome_count).name = all_practice_files(i).name;
+            no_metronome_files(no_metronome_count).folder = all_practice_files(i).folder;
+        elseif contains(filename_lower, 'with_metronome')
+            with_metronome_count = with_metronome_count + 1;
+            with_metronome_files(with_metronome_count).name = all_practice_files(i).name;
+            with_metronome_files(with_metronome_count).folder = all_practice_files(i).folder;
+        end
+    end
+    
+    fprintf('Practice files found:\n');
+    fprintf('  - Without metronome: %d files\n', no_metronome_count);
+    fprintf('  - With metronome: %d files\n', with_metronome_count);
+    
+    %% === PRACTICE INTRODUCTION ===
+    intro_text = [...
+        'כעת נתחיל את שלב התרגול.\n' ...
+        'בשלב זה נתרגל שתי משימות: משימת דירוג ומשימת קצב.\n\n' ...
+        'יש ללחוץ על מקש הרווח בשביל להמשיך.'];
+    
+    show_ptb_text(window, windowRect, intro_text, true, 30);
+    
+    %% === PRACTICE PART 1: RATING (ONE file without metronome) ===
+    rating_instructions = [...
+        'תרגול: דירוג הנאה\n\n' ...
+        'כעת תשמע קטע מוזיקלי קצר.\n\n' ...
+        'במהלך ההאזנה, תתבקש לדרג את ההנאה שלך\n' ...
+        'באמצעות מקשי המספרים במקלדת (1-5).\n\n' ...
+        '1 = מוסיקה כלל לא נעימה\n' ...
+        '5 = מוסיקה נעימה מאוד\n\n' ...
+        'דרג מהר ככל האפשר כשמופיעה הבקשה.\n\n' ...
+        'לפני המוזיקה, תשמע 8 פעימות מטרונום\n' ...
+        'שיעזרו לך בזיהוי הקצב.'];
+
+    show_ptb_text(window, windowRect, rating_instructions, true, 30);
+    
+    % Use ONE file without metronome for rating practice
+    if no_metronome_count > 0
+        rating_file = no_metronome_files(1);  % Use first no_metronome file
+        practice_path = fullfile(rating_file.folder, rating_file.name);
+        [y, Fs] = audioread(practice_path);
+        if size(y, 2) > 1
+            y = y(:, 1);
+        end
+        
+        % Extract BPM and num_beats from filename
+        [rating_bpm, rating_num_beats] = extract_bpm_and_beats(rating_file.name);
+        if isempty(rating_bpm)
+            rating_bpm = 120;
+        end
+        if isempty(rating_num_beats)
+            rating_num_beats = 20;  % Default
+        end
+        
+        show_ptb_text(window, windowRect, 'יש ללחוץ על רווח בשביל להתחיל', true, 40);
+        
+        % Show "Get ready" screen and play metronome
+        Screen('FillRect', window, [255 255 255]);
+        Screen('TextSize', window, 36);
+        DrawFormattedText(window, reverse_hebrew('הקשיבו למטרונום...'), 'center', 'center', [0 0 0]);
+        Screen('Flip', window);
+        
+        % Play metronome (8 beats at the correct BPM)
+        play_metronome(rating_bpm, 8, volume, Fs);
+        
+        % Run practice rating with only 2 prompts at 0.25 and 0.75 of duration
+        pleasure_data = run_practice_rating_trial(y, Fs, window, windowRect, volume, rating_bpm, rating_num_beats);
+        
+        % Save practice rating data
+        practice_data.rating(1).trial = 1;
+        practice_data.rating(1).song_name = rating_file.name;
+        practice_data.rating(1).song_path = practice_path;
+        practice_data.rating(1).bpm = rating_bpm;
+        practice_data.rating(1).num_beats = rating_num_beats;
+        practice_data.rating(1).has_metronome_in_audio = false;
+        practice_data.rating(1).pleasure_ratings = pleasure_data.ratings;
+        practice_data.rating(1).pleasure_timestamps = pleasure_data.timestamps;
+        practice_data.rating(1).response_times = pleasure_data.response_times;
+        valid_ratings = pleasure_data.ratings(~isnan(pleasure_data.ratings));
+        if ~isempty(valid_ratings)
+            practice_data.rating(1).mean_pleasure = mean(valid_ratings);
+        else
+            practice_data.rating(1).mean_pleasure = NaN;
+        end
+        practice_data.rating(1).is_practice = true;
+        
+        % No feedback for rating practice - just move on
+        show_ptb_text(window, windowRect, 'כל הכבוד!\n\nסיימת את תרגול הדירוג.', true, 36);
+    else
+        warning('No "no_metronome" practice files found for rating!');
+        show_ptb_text(window, windowRect, 'אין קבצי תרגול לדירוג.\n\nממשיכים לתרגול ההקשה.', true, 32);
+    end
+    
+    %% === INITIALIZE MIDI DEVICE ===
+    midi_device = [];
+    try
+        midi_device = mididevice(1);
+        midireceive(midi_device);
+        fprintf('MIDI device connected.\n');
+    catch ME
+        error('Failed to connect to MIDI device: %s', ME.message);
+    end
+    
+    %% === PRACTICE PART 2: TAPPING ===
+    % Play ALL files: first with_metronome, then no_metronome for each
+    
+    repeat_practice = true;
+    tapping_trial_counter = 0;
+    
+    while repeat_practice
+        tapping_instructions = [...
+            'תרגול: הקשה עם הקצב\n\n' ...
+            'מיד תשמע קטעי מוזיקה קצרים.\n\n' ...
+            'יש להקיש יחד עם הקצב באמצעות מכשיר התגובה.\n\n' ...
+            'נסה להישאר מסונכרן עם הקצב.\n\n' ...
+            'לפני כל קטע, תשמע 8 פעימות מטרונום שיעזרו לך בזיהוי הקצב.'];
+        
+        show_ptb_text(window, windowRect, tapping_instructions, true, 28);
+        
+        % Create tapping order: with_metronome first, then no_metronome
+        tapping_files = [];
+        tapping_has_metronome = [];
+        file_count = 0;
+        
+        % Add with_metronome files first
+        for i = 1:with_metronome_count
+            file_count = file_count + 1;
+            tapping_files(file_count).name = with_metronome_files(i).name;
+            tapping_files(file_count).folder = with_metronome_files(i).folder;
+            tapping_has_metronome(file_count) = true;
+        end
+        
+        % Then add no_metronome files
+        for i = 1:no_metronome_count
+            file_count = file_count + 1;
+            tapping_files(file_count).name = no_metronome_files(i).name;
+            tapping_files(file_count).folder = no_metronome_files(i).folder;
+            tapping_has_metronome(file_count) = false;
+        end
+        
+        total_tapping_files = file_count;
+        fprintf('Tapping practice order: %d with metronome, then %d without metronome\n', ...
+            with_metronome_count, no_metronome_count);
+        
+        for p = 1:total_tapping_files
+            current_file = tapping_files(p);
+            has_metronome = tapping_has_metronome(p);
+            
+            % Show transition message when moving from metronome to non-metronome trials
+            if p == with_metronome_count + 1 && with_metronome_count > 0
+                transition_text = [...
+                    'יפה מאוד!\n\n' ...
+                    'כעת נעלה מעט את הרמה, אל דאגה, זהו רק שלב אימון.\n\n' ...
+                    'עשה כמיטב יכולתך\n\n' ...
+                    'לחץ על רווח להמשיך.'];
+                show_ptb_text(window, windowRect, transition_text, true, 36);
+            end
+            
+            practice_path = fullfile(current_file.folder, current_file.name);
+            [y, Fs] = audioread(practice_path);
+            if size(y, 2) > 1
+                y = y(:, 1);
+            end
+            
+            % Extract BPM and beat count from filename
+            [bpm, num_beats] = extract_bpm_and_beats(current_file.name);
+            
+            if isempty(bpm)
+                warning('Could not extract BPM from: %s. Using default 120 BPM.', current_file.name);
+                bpm = 120;
+            end
+            
+            if isempty(num_beats)
+                warning('Could not extract beat count from: %s. Using default 20 beats.', current_file.name);
+                num_beats = 20;
+            end
+            
+            trial_text = sprintf('תרגול %d מתוך %d\n\nיש ללחוץ על מקש הרווח בשביל להתחיל', ...
+                p, total_tapping_files);
+            show_ptb_text(window, windowRect, trial_text, true, 36);
+            
+            % Re-connect MIDI device before each trial
+            clear midi_device;
+            midi_device = mididevice(1);
+            midireceive(midi_device);
+            
+            % Show "Get ready" screen
+            Screen('FillRect', window, [255 255 255]);
+            Screen('TextSize', window, 36);
+            DrawFormattedText(window, reverse_hebrew('הקשיבו למטרונום...'), 'center', 'center', [0 0 0]);
+            Screen('Flip', window);
+            
+            % Play metronome (8 beats at the correct BPM)
+            play_metronome(bpm, 8, volume, Fs);
+            
+            % Run practice tapping
+            tap_times = run_practice_tapping_trial(window, windowRect, y, Fs, volume, bpm, num_beats, midi_device);
+            
+            % Save practice tapping data
+            tapping_trial_counter = tapping_trial_counter + 1;
+            practice_data.tapping(tapping_trial_counter).trial = tapping_trial_counter;
+            practice_data.tapping(tapping_trial_counter).song_name = current_file.name;
+            practice_data.tapping(tapping_trial_counter).song_path = practice_path;
+            practice_data.tapping(tapping_trial_counter).bpm = bpm;
+            practice_data.tapping(tapping_trial_counter).num_beats = num_beats;
+            practice_data.tapping(tapping_trial_counter).has_metronome_in_audio = has_metronome;
+            practice_data.tapping(tapping_trial_counter).tap_times = tap_times;
+            practice_data.tapping(tapping_trial_counter).num_taps = length(tap_times);
+            practice_data.tapping(tapping_trial_counter).is_practice = true;
+            
+            % Calculate ground truth beats
+            ibi = 60 / bpm;
+            if ~isempty(num_beats)
+                ground_truth = (0:num_beats-1) * ibi;
+            else
+                song_duration = length(y) / Fs;
+                ground_truth = 0:ibi:song_duration;
+            end
+            practice_data.tapping(tapping_trial_counter).ground_truth_beats = ground_truth;
+            practice_data.tapping(tapping_trial_counter).ibi = ibi;
+            
+            % Calculate inter-tap intervals
+            if length(tap_times) > 1
+                practice_data.tapping(tapping_trial_counter).inter_tap_intervals = diff(tap_times);
+                practice_data.tapping(tapping_trial_counter).mean_iti = mean(diff(tap_times));
+                practice_data.tapping(tapping_trial_counter).std_iti = std(diff(tap_times));
+            else
+                practice_data.tapping(tapping_trial_counter).inter_tap_intervals = [];
+                practice_data.tapping(tapping_trial_counter).mean_iti = NaN;
+                practice_data.tapping(tapping_trial_counter).std_iti = NaN;
+            end
+            
+            %% === CALCULATE AND SHOW FEEDBACK ===
+            exclude_first = 5;
+            exclude_last = 3;
+            total_beats = length(ground_truth);
+            
+            if total_beats > (exclude_first + exclude_last)
+                beats_to_analyze = ground_truth((exclude_first + 1):(total_beats - exclude_last));
+                num_beats_analyzed = length(beats_to_analyze);
+                detection_window = 0.25 * ibi;
+                
+                detected_beats = 0;
+                for b = 1:num_beats_analyzed
+                    beat_time = beats_to_analyze(b);
+                    if any(tap_times >= (beat_time - detection_window) & tap_times <= (beat_time + detection_window))
+                        detected_beats = detected_beats + 1;
+                    end
+                end
+            else
+                num_beats_analyzed = total_beats;
+                detection_window = 0.25 * ibi;
+                detected_beats = 0;
+                for b = 1:total_beats
+                    beat_time = ground_truth(b);
+                    if any(tap_times >= (beat_time - detection_window) & tap_times <= (beat_time + detection_window))
+                        detected_beats = detected_beats + 1;
+                    end
+                end
+            end
+            
+            % Save feedback data
+            practice_data.tapping(tapping_trial_counter).detected_beats = detected_beats;
+            practice_data.tapping(tapping_trial_counter).beats_analyzed = num_beats_analyzed;
+            
+            % Show feedback
+            feedback_text = sprintf('זיהית %d מתוך %d פעימות', detected_beats, num_beats_analyzed);
+            show_ptb_text(window, windowRect, feedback_text, true, 40);
+        end
+        
+        %% === ASK TO REPEAT PRACTICE ===
+        repeat_text = [...
+            'תרגול ההקשה הושלם!\n\n' ...
+            'האם תרצה לחזור על התרגול?\n\n' ...
+            'לחץ כ כדי לחזור על התרגול\n' ...
+            'לחץ ל כדי להמשיך לניסוי'];
+        
+        Screen('FillRect', window, [255 255 255]);
+        Screen('TextSize', window, 32);
+        DrawFormattedText(window, reverse_hebrew(repeat_text), 'center', 'center', [0 0 0]);
+        Screen('Flip', window);
+        
+        KbName('UnifyKeyNames');
+        fKey = KbName('f');  % כ on Hebrew keyboard
+        kKey = KbName('k');  % ל on Hebrew keyboard
+        
+        ListenChar(2);
+        FlushEvents('keyDown');
+        WaitSecs(0.2);
+        
+        waiting = true;
+        while waiting
+            [keyIsDown, ~, keyCode] = KbCheck;
+            if keyIsDown
+                if keyCode(fKey)
+                    repeat_practice = true;
+                    waiting = false;
+                elseif keyCode(kKey)
+                    repeat_practice = false;
+                    waiting = false;
+                end
+            end
+            WaitSecs(0.01);
+        end
+        
+        while KbCheck, WaitSecs(0.01); end
+        ListenChar(0);
+        WaitSecs(0.2);
+    end
+    
+    %% === PRACTICE COMPLETE ===
+    complete_text = [...
+        'התרגול הושלם!\n\n' ...
+        'אתה מוכן כעת להתחיל את הניסוי הראשי.\n\n' ...
+        'זכור:\n' ...
+        ' חלק 1: דרג את ההנאה שלך כשמופיעה הבקשה\n' ...
+        ' חלק 2: הקש יחד עם הקצב\n\n' ...
+        'לחץ על רווח כאשר אתה מוכן להתחיל.'];
+    
+    show_ptb_text(window, windowRect, complete_text, true, 30);
+end
+
+
+function [bpm, num_beats] = extract_bpm_and_beats(filename)
+% Extract BPM and beat count from filename
+% Handles formats:
+%   "Practice1_no_metronome_130BPM_20beats.wav"
+%   "Practice1_with_metronome_20beats_130BPM.wav"
+
+    [~, name, ~] = fileparts(filename);
+    name_lower = lower(name);
+    
+    % Extract BPM
+    bpm_match = regexp(name_lower, '(\d+)\s*bpm', 'tokens');
+    if ~isempty(bpm_match)
+        bpm = str2double(bpm_match{1}{1});
+    else
+        bpm = [];
+    end
+    
+    % Extract beat count
+    beats_match = regexp(name_lower, '(\d+)\s*beats', 'tokens');
+    if ~isempty(beats_match)
+        num_beats = str2double(beats_match{1}{1});
+    else
+        num_beats = [];
+    end
+end
+
+
+function tap_times = run_practice_tapping_trial(window, windowRect, audio_data, sample_rate, volume, bpm, num_beats, midi_device)
+% Practice tapping trial with MIDI input - returns tap times
+
+    if nargin < 5 || isempty(volume)
+        volume = 0.5;
+    end
+
+    centerX = windowRect(3) / 2;
+    centerY = windowRect(4) / 2;
+    
+    ibi = 60 / bpm;
+    
+    % Calculate stop time based on beat count
+    if ~isempty(num_beats)
+        stop_time = num_beats * ibi;
+    else
+        stop_time = length(audio_data) / sample_rate;
+    end
+    
+    % Debounce
+    debounce_time = 0.100;
+    last_tap_time = -1;
+    
+    % Initialize audio
+    InitializePsychSound(1);
+    pahandle = PsychPortAudio('Open', [], 1, 1, sample_rate, 1);
+    PsychPortAudio('Volume', pahandle, volume);
+    PsychPortAudio('FillBuffer', pahandle, audio_data');
+    
+    midireceive(midi_device);
+    
+    % Start audio
+    start_time = PsychPortAudio('Start', pahandle, 1, 0, 1);
+    
+    KbName('UnifyKeyNames');
+    escapeKey = KbName('ESCAPE');
+    
+    tap_times = [];
+    
+    % Main loop
+    running = true;
+    while running
+        current_time = GetSecs - start_time;
+        
+        if current_time >= stop_time
+            running = false;
+            break;
+        end
+        
+        audio_status = PsychPortAudio('GetStatus', pahandle);
+        if ~audio_status.Active
+            running = false;
+            break;
+        end
+        
+        % Draw screen
+        Screen('FillRect', window, [255 255 255]);
+        
+        crossLength = 40;
+        crossWidth = 6;
+        Screen('DrawLine', window, [0 0 0], ...
+            centerX - crossLength, centerY, centerX + crossLength, centerY, crossWidth);
+        Screen('DrawLine', window, [0 0 0], ...
+            centerX, centerY - crossLength, centerX, centerY + crossLength, crossWidth);
+        
+        Screen('TextSize', window, 28);
+        DrawFormattedText(window, reverse_hebrew('הקש עם הקצב'), 'center', centerY + 100, [100 100 100]);
+        
+        Screen('Flip', window);
+        
+        % Read MIDI with debouncing
+        msgs = midireceive(midi_device);
+        if ~isempty(msgs)
+            if (current_time - last_tap_time) > debounce_time
+                tap_times(end+1) = current_time;
+                last_tap_time = current_time;
+            end
+        end
+        
+        % Escape key
+        [keyDown, ~, keyCode] = KbCheck(-1);
+        if keyDown && keyCode(escapeKey)
+            break;
+        end
+        
+        WaitSecs(0.001);
+    end
+    
+    PsychPortAudio('Stop', pahandle);
+    PsychPortAudio('Close', pahandle);
+end
+
+
+function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, window, windowRect, volume, bpm, num_beats)
+% RUN_PRACTICE_RATING_TRIAL - Practice rating with only 2 prompts
+%
+% Prompts at 0.25 and 0.75 of duration (calculated from BPM and beats)
+% No feedback shown after rating
+
+    % Get screen dimensions
+    screenWidth = windowRect(3);
+    screenHeight = windowRect(4);
+    centerX = screenWidth / 2;
+    centerY = screenHeight / 2;
+    
+    % Colors
+    white = [255 255 255];
+    black = [0 0 0];
+    gray = [100 100 100];
+    
+    % Calculate song duration from BPM and beats
+    ibi = 60 / bpm;
+    song_duration = num_beats * ibi;
+    
+    % Rating times: 0.25 and 0.75 of duration
+    rating_times = [0.25 * song_duration, 0.75 * song_duration];
+    num_ratings = 2;
+    
+    fprintf('Practice rating: duration=%.2fs, prompts at %.2fs and %.2fs\n', ...
+        song_duration, rating_times(1), rating_times(2));
+    
+    % Initialize data storage
+    pleasure_data.ratings = [];
+    pleasure_data.timestamps = [];
+    pleasure_data.response_times = [];
+    
+    ratings_collected = false(1, num_ratings);
+    
+    % Rating prompt text
+    rating_prompt_line1 = 'דרג את ההנאה שלך (1-5)';
+    rating_prompt_line2 = '1 = מוסיקה כלל לא נעימה';
+    rating_prompt_line3 = '5 = מוסיקה נעימה מאוד';
+    
+    % Setup keyboard
+    KbName('UnifyKeyNames');
+    escapeKey = KbName('ESCAPE');
+    key1 = KbName('1!');
+    key2 = KbName('2@');
+    key3 = KbName('3#');
+    key4 = KbName('4$');
+    key5 = KbName('5%');
+    
+    % Initialize audio
+    InitializePsychSound(1);
+    pahandle = PsychPortAudio('Open', [], 1, 1, sample_rate, 1);
+    PsychPortAudio('Volume', pahandle, volume);
+    PsychPortAudio('FillBuffer', pahandle, audio_data');
+    
+    % Start audio
+    PsychPortAudio('Start', pahandle, 1, 0, 1);
+    start_time = GetSecs;
+    
+    % State variables
+    showing_rating_prompt = false;
+    current_rating_idx = 0;
+    prompt_start_time = 0;
+    rating_timeout = 3.0;
+    
+    % Main loop
+    while (GetSecs - start_time) < song_duration
+        current_time = GetSecs - start_time;
+        
+        % Check if we should show a rating prompt
+        if ~showing_rating_prompt
+            for r = 1:num_ratings
+                if ~ratings_collected(r) && current_time >= rating_times(r)
+                    showing_rating_prompt = true;
+                    current_rating_idx = r;
+                    prompt_start_time = GetSecs;
+                    break;
+                end
+            end
+        end
+        
+        % Draw screen
+        Screen('FillRect', window, white);
+        
+        if showing_rating_prompt
+            % Show rating prompt
+            Screen('TextSize', window, 40);
+            DrawFormattedText(window, reverse_hebrew(rating_prompt_line1), 'center', centerY - 80, black);
+            
+            Screen('TextSize', window, 28);
+            DrawFormattedText(window, reverse_hebrew(rating_prompt_line2), 'center', centerY - 20, gray);
+            DrawFormattedText(window, reverse_hebrew(rating_prompt_line3), 'center', centerY + 20, gray);
+            
+            Screen('TextSize', window, 50);
+            DrawFormattedText(window, '1    2    3    4    5', 'center', centerY + 100, black);
+            
+            % Check for keyboard response
+            [keyIsDown, ~, keyCode] = KbCheck(-1);
+            
+            rating_value = 0;
+            if keyIsDown
+                if keyCode(key1)
+                    rating_value = 1;
+                elseif keyCode(key2)
+                    rating_value = 2;
+                elseif keyCode(key3)
+                    rating_value = 3;
+                elseif keyCode(key4)
+                    rating_value = 4;
+                elseif keyCode(key5)
+                    rating_value = 5;
+                elseif keyCode(escapeKey)
+                    break;
+                end
+            end
+            
+            response_time = GetSecs - prompt_start_time;
+            if rating_value > 0
+                % Record rating
+                pleasure_data.ratings(end+1) = rating_value;
+                pleasure_data.timestamps(end+1) = rating_times(current_rating_idx);
+                pleasure_data.response_times(end+1) = response_time;
+                
+                ratings_collected(current_rating_idx) = true;
+                showing_rating_prompt = false;
+                
+                % Show only the rating number briefly
+                Screen('FillRect', window, white);
+                Screen('TextSize', window, 80);
+                DrawFormattedText(window, num2str(rating_value), 'center', 'center', black);
+                Screen('Flip', window);
+                WaitSecs(0.5);
+                
+                while KbCheck(-1)
+                    WaitSecs(0.01);
+                end
+                
+            elseif response_time > rating_timeout
+                % Timeout
+                pleasure_data.ratings(end+1) = NaN;
+                pleasure_data.timestamps(end+1) = rating_times(current_rating_idx);
+                pleasure_data.response_times(end+1) = NaN;
+                
+                ratings_collected(current_rating_idx) = true;
+                showing_rating_prompt = false;
+            end
+        else
+            % Show fixation cross
+            crossLength = 40;
+            crossWidth = 6;
+            Screen('DrawLine', window, black, ...
+                centerX - crossLength, centerY, centerX + crossLength, centerY, crossWidth);
+            Screen('DrawLine', window, black, ...
+                centerX, centerY - crossLength, centerX, centerY + crossLength, crossWidth);
+        end
+        
+        Screen('Flip', window);
+        
+        if ~showing_rating_prompt
+            [~, ~, keyCode] = KbCheck(-1);
+            if keyCode(escapeKey)
+                break;
+            end
+        end
+        
+        WaitSecs(0.016);
+    end
+    
+    PsychPortAudio('Stop', pahandle);
+    PsychPortAudio('Close', pahandle);
+end
