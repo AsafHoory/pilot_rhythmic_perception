@@ -1,4 +1,4 @@
-function pleasure_data = get_continuous_pleasure_rating(audio_data, sample_rate, window, windowRect, volume, stop_time)
+function pleasure_data = get_continuous_pleasure_rating(audio_data, sample_rate, window, windowRect, volume, stop_time, bpm, num_beats)
 % GET_CONTINUOUS_PLEASURE_RATING - Continuous pleasure rating with mouse slider
 %
 % Displays a minimal horizontal slider (1-5 scale) while audio plays.
@@ -12,6 +12,8 @@ function pleasure_data = get_continuous_pleasure_rating(audio_data, sample_rate,
 %   windowRect   - Screen rectangle [0 0 width height]
 %   volume       - Audio volume 0-1 (default: 0.5)
 %   stop_time    - Time to stop audio (default: full audio duration)
+%   bpm          - Beats per minute (for metronome generation)
+%   num_beats    - Number of beats (for metronome generation)
 %
 % Output:
 %   pleasure_data - Struct with fields:
@@ -36,6 +38,9 @@ function pleasure_data = get_continuous_pleasure_rating(audio_data, sample_rate,
     black = [0 0 0];
     gray = [150 150 150];
     
+    % Generate metronome audio
+    [metronome_audio, metronome_duration] = generate_metronome_audio(bpm, 8, sample_rate);
+    
     % Calculate song duration from audio file
     full_audio_duration = length(audio_data) / sample_rate;
     
@@ -49,6 +54,7 @@ function pleasure_data = get_continuous_pleasure_rating(audio_data, sample_rate,
     % Initialize data storage
     pleasure_data.ratings = [];
     pleasure_data.timestamps = [];
+    pleasure_data.metronome_duration = metronome_duration;  % Store for data analysis
     
     % Sampling interval
     sample_interval = 1.0;  % 1 second
@@ -63,7 +69,10 @@ function pleasure_data = get_continuous_pleasure_rating(audio_data, sample_rate,
     InitializePsychSound(1);
     pahandle = PsychPortAudio('Open', [], 1, 1, sample_rate, 1);
     PsychPortAudio('Volume', pahandle, volume);
-    PsychPortAudio('FillBuffer', pahandle, audio_data');
+    
+    % Concatenate metronome and song audio
+    combined_audio = [metronome_audio; audio_data(:)];
+    PsychPortAudio('FillBuffer', pahandle, combined_audio');
     
     % Set mouse to center of slider
     SetMouse(centerX, sliderY, window);
@@ -75,8 +84,9 @@ function pleasure_data = get_continuous_pleasure_rating(audio_data, sample_rate,
     KbName('UnifyKeyNames');
     escapeKey = KbName('ESCAPE');
     
-    % Main loop - runs for song duration
-    while (GetSecs - start_time) < song_duration
+    % Main loop - runs for metronome + song duration
+    total_duration = metronome_duration + song_duration;
+    while (GetSecs - start_time) < total_duration
         current_time = GetSecs - start_time;
         
         % Get mouse position
@@ -89,10 +99,11 @@ function pleasure_data = get_continuous_pleasure_rating(audio_data, sample_rate,
         normalized_pos = (mouseX - sliderLeft) / sliderWidth;
         pleasure_value = 1 + normalized_pos * 4;  % Maps to 1-5
         
-        % Sample data every 1 second
-        if current_time - last_sample_time >= sample_interval
+        % Sample data every 1 second (only after metronome finishes)
+        if current_time >= metronome_duration && current_time - last_sample_time >= sample_interval
+            % Store timestamp relative to song start (subtract metronome duration)
             pleasure_data.ratings(end+1) = pleasure_value;
-            pleasure_data.timestamps(end+1) = current_time;
+            pleasure_data.timestamps(end+1) = current_time - metronome_duration;
             last_sample_time = current_time;
         end
         
@@ -128,15 +139,19 @@ function pleasure_data = get_continuous_pleasure_rating(audio_data, sample_rate,
         % Check for escape key
         [~, ~, keyCode] = KbCheck;
         if keyCode(escapeKey)
-            break;
+            ShowCursor;
+            sca;  % Close PsychToolbox window
+            error('User aborted experiment (ESC pressed)');
         end
         
         WaitSecs(0.016);  % ~60 fps
     end
     
-    % Final sample
-    pleasure_data.ratings(end+1) = pleasure_value;
-    pleasure_data.timestamps(end+1) = current_time;
+    % Final sample (if after metronome)
+    if current_time >= metronome_duration
+        pleasure_data.ratings(end+1) = pleasure_value;
+        pleasure_data.timestamps(end+1) = current_time - metronome_duration;
+    end
     
     % Stop and close audio
     PsychPortAudio('Stop', pahandle);

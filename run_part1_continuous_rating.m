@@ -90,21 +90,9 @@ function rating_data = run_part1_continuous_rating(window, windowRect, song_list
         
         % Show fixation before song
         show_ptb_fixation(window, windowRect, params.blank_time);
-        
-        % Show "Get ready" screen and play metronome
-        Screen('FillRect', window, [255 255 255]);
-        Screen('TextSize', window, 36);
-        DrawFormattedText(window, reverse_hebrew('הקשיבו למטרונום...'), 'center', 'center', [0 0 0]);
-        Screen('Flip', window);
-        
-        % Play metronome (8 beats at the correct BPM)
-        if isfield(params, 'volume')
-            play_metronome(bpm, 8, params.volume, Fs);
-        else
-            play_metronome(bpm, 8, 0.5, Fs);
-        end
                 
         % Run discrete rating (keyboard-based, use calibrated volume if available)
+        % Note: Metronome is now concatenated within the rating function
         if isfield(params, 'volume')
             volume = params.volume;
         else
@@ -113,7 +101,7 @@ function rating_data = run_part1_continuous_rating(window, windowRect, song_list
         
         if is_tempo_change
             % Use custom rating times for tempo-change stimuli
-            pleasure_data = get_discrete_pleasure_rating_custom(y, Fs, window, windowRect, volume, custom_rating_times, song_duration);
+            pleasure_data = get_discrete_pleasure_rating_custom(y, Fs, window, windowRect, volume, custom_rating_times, song_duration, bpm);
         else
             % Standard rating with 10-part division
             pleasure_data = get_discrete_pleasure_rating(y, Fs, window, windowRect, volume, bpm, num_beats);
