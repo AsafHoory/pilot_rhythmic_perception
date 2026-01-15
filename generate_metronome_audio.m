@@ -56,3 +56,4 @@ function [metronome_audio, metronome_duration] = generate_metronome_audio(bpm, n
     metronome_duration = total_duration;
 end
 
+
