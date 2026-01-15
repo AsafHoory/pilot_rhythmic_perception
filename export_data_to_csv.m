@@ -42,7 +42,15 @@ function export_data_to_csv(output_folder, results_base, rating_data, tapping_da
                     rating_rows{row_idx, 4} = practice_data.rating(i).song_name;
                     rating_rows{row_idx, 5} = practice_data.rating(i).pleasure_timestamps(s);
                     rating_rows{row_idx, 6} = practice_data.rating(i).pleasure_ratings(s);
-                    rating_rows{row_idx, 7} = true;  % is_practice
+                    
+                    % Add rating appearance time for practice (if available)
+                    if isfield(practice_data.rating(i), 'rating_appearance_times') && s <= length(practice_data.rating(i).rating_appearance_times)
+                        rating_rows{row_idx, 7} = practice_data.rating(i).rating_appearance_times(s);
+                    else
+                        rating_rows{row_idx, 7} = NaN;
+                    end
+                    
+                    rating_rows{row_idx, 8} = true;  % is_practice
                     row_idx = row_idx + 1;
                 end
             end
@@ -60,7 +68,15 @@ function export_data_to_csv(output_folder, results_base, rating_data, tapping_da
                 rating_rows{row_idx, 4} = rating_data(i).song_name;
                 rating_rows{row_idx, 5} = rating_data(i).pleasure_timestamps(s);
                 rating_rows{row_idx, 6} = rating_data(i).pleasure_ratings(s);
-                rating_rows{row_idx, 7} = false;  % is_practice
+                
+                % Add rating appearance time (when prompt was shown)
+                if isfield(rating_data(i), 'rating_appearance_times') && s <= length(rating_data(i).rating_appearance_times)
+                    rating_rows{row_idx, 7} = rating_data(i).rating_appearance_times(s);
+                else
+                    rating_rows{row_idx, 7} = NaN;
+                end
+                
+                rating_rows{row_idx, 8} = false;  % is_practice
                 row_idx = row_idx + 1;
             end
         end
@@ -68,7 +84,7 @@ function export_data_to_csv(output_folder, results_base, rating_data, tapping_da
     
     if ~isempty(rating_rows)
         rating_table = cell2table(rating_rows, 'VariableNames', ...
-            {'participant', 'session', 'trial', 'song_name', 'timestamp_sec', 'pleasure_rating', 'is_practice'});
+            {'participant', 'session', 'trial', 'song_name', 'timestamp_sec', 'pleasure_rating', 'rating_appearance_time_sec', 'is_practice'});
         writetable(rating_table, rating_csv_path);
         fprintf('  Saved: %s\n', rating_csv_path);
     else
@@ -337,8 +353,7 @@ end
 
 function [bpm, num_beats] = extract_bpm_and_beats_from_name(filename)
 % Extract BPM and beat count from filename
-% Expected format: "Name_XXXbpm_YYbeats.wav"
-% Example: "Practice_130BPM_40beats.wav" -> bpm=130, num_beats=40
+% Handles both formats: "130BPM" and "BPM130"
 
     if isempty(filename)
         bpm = [];
@@ -348,20 +363,32 @@ function [bpm, num_beats] = extract_bpm_and_beats_from_name(filename)
 
     name_lower = lower(filename);
     
-    % Extract BPM
-    bpm_match = regexp(name_lower, '(\d+)\s*bpm', 'tokens');
+    % Extract BPM - handle both "130bpm" and "bpm130" formats
+    bpm_match = regexp(name_lower, '(\d+)\s*bpm', 'tokens');  % Format: 130BPM
     if ~isempty(bpm_match)
         bpm = str2double(bpm_match{1}{1});
     else
-        bpm = [];
+        % Try alternate format: BPM130
+        bpm_match = regexp(name_lower, 'bpm\s*(\d+)', 'tokens');
+        if ~isempty(bpm_match)
+            bpm = str2double(bpm_match{1}{1});
+        else
+            bpm = [];
+        end
     end
     
-    % Extract beat count
+    % Extract beat count - handle both "100beats" and "beats100" formats
     beats_match = regexp(name_lower, '(\d+)\s*beats', 'tokens');
     if ~isempty(beats_match)
         num_beats = str2double(beats_match{1}{1});
     else
-        num_beats = [];
+        % Try alternate format: beats100
+        beats_match = regexp(name_lower, 'beats\s*(\d+)', 'tokens');
+        if ~isempty(beats_match)
+            num_beats = str2double(beats_match{1}{1});
+        else
+            num_beats = [];
+        end
     end
 end
 

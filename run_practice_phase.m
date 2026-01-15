@@ -58,23 +58,28 @@ function practice_data = run_practice_phase(window, windowRect, dirs, config, vo
     
     %% === PRACTICE INTRODUCTION ===
     intro_text = [...
-        'כעת נתחיל את שלב התרגול.\n' ...
-        'בשלב זה נתרגל שתי משימות: משימת דירוג ומשימת קצב.\n\n' ...
+        'כעת נתחיל את שלב התרגול.\n\n' ...
+        'בשלב זה נתרגל שתי משימות: משימת דירוג ומשימת קצב.\n\n\n' ...
         'יש ללחוץ על מקש הרווח בשביל להמשיך.'];
     
-    show_ptb_text(window, windowRect, intro_text, true, 30);
+    show_ptb_text(window, windowRect, intro_text, true, 34);
     
     %% === PRACTICE PART 1: RATING (ONE file without metronome) ===
     rating_instructions = [...
-        'תרגול: דירוג הנאה\n\n' ...
-        'כעת תשמע קטע מוזיקלי קצר.\n\n' ...
-        'במהלך ההאזנה, תתבקש לדרג את ההנאה שלך\n' ...
-        'באמצעות מקשי המספרים במקלדת (1-5).\n\n' ...
+        'תרגול: דירוג הנאה\n\n\n' ...
+        'כעת יושמע קטע מוזיקלי קצר.\n\n' ...
+        'במהלך ההאזנה, יש לדרג את ההנאה שלך\n' ...
+        'באמצעות מקשי המספרים במקלדת (1-5).\n\n\n' ...
         '1 = מוסיקה כלל לא נעימה\n' ...
-        '5 = מוסיקה נעימה מאוד\n\n' ...
-        'דרג מהר ככל האפשר כשמופיעה הבקשה.\n\n' ...
-        'לפני המוזיקה, תשמע 8 פעימות מטרונום\n' ...
-        'שיעזרו לך בזיהוי הקצב.'];
+        '5 = מוסיקה נעימה מאוד\n\n\n' ...
+        'יש לדרג מהר ככל האפשר כשמופיעה הבקשה.\n\n' ...
+        'לפני המוזיקה, יושמעו 8 פעימות מטרונום\n' ...
+        'שיעזרו לך בזיהוי הקצב.\n\n' ...
+        'יש להתכונן על ידי הכנת האצבעות השלישית והשנייה ביד שמאל\n' ...
+        'על המקשים אחד ושתיים\n' ...
+        'והכנת האצבעות השנייה, השלישית והרביעית\n' ...
+        'על המקשים שלוש, שלוש ארבע וחמש\n\n' ...
+        'יש ללחוץ על מקש הרווח בשביל להמשיך'];
 
     show_ptb_text(window, windowRect, rating_instructions, true, 30);
     
@@ -121,7 +126,7 @@ function practice_data = run_practice_phase(window, windowRect, dirs, config, vo
         practice_data.rating(1).is_practice = true;
         
         % No feedback for rating practice - just move on
-        show_ptb_text(window, windowRect, 'כל הכבוד!\n\nסיימת את תרגול הדירוג.', true, 36);
+        show_ptb_text(window, windowRect, 'כל הכבוד!\n\n\nסיימת את תרגול הדירוג.', true, 38);
     else
         warning('No "no_metronome" practice files found for rating!');
         show_ptb_text(window, windowRect, 'אין קבצי תרגול לדירוג.\n\nממשיכים לתרגול ההקשה.', true, 32);
@@ -145,13 +150,13 @@ function practice_data = run_practice_phase(window, windowRect, dirs, config, vo
     
     while repeat_practice
         tapping_instructions = [...
-            'תרגול: הקשה עם הקצב\n\n' ...
-            'מיד תשמע קטעי מוזיקה קצרים.\n\n' ...
+            'תרגול: הקשה עם הקצב\n\n\n' ...
+            'מיד יושמעו מספר קטעי מוזיקה קצרים.\n\n' ...
             'יש להקיש יחד עם הקצב באמצעות מכשיר התגובה.\n\n' ...
-            'נסה להישאר מסונכרן עם הקצב.\n\n' ...
-            'לפני כל קטע, תשמע 8 פעימות מטרונום שיעזרו לך בזיהוי הקצב.'];
+            'יש להתאמץ להישאר מסונכרנים עם הקצב.\n\n\n' ...
+            'לפני כל קטע, יושמעו 8 פעימות מטרונום שיעזרו לך בזיהוי הקצב.'];
         
-        show_ptb_text(window, windowRect, tapping_instructions, true, 28);
+        show_ptb_text(window, windowRect, tapping_instructions, true, 32);
         
         % Create tapping order: with_metronome first, then no_metronome
         tapping_files = [];
@@ -185,11 +190,11 @@ function practice_data = run_practice_phase(window, windowRect, dirs, config, vo
             % Show transition message when moving from metronome to non-metronome trials
             if p == with_metronome_count + 1 && with_metronome_count > 0
                 transition_text = [...
-                    'יפה מאוד!\n\n' ...
+                    'יפה מאוד!\n\n\n' ...
                     'כעת נעלה מעט את הרמה, אל דאגה, זהו רק שלב אימון.\n\n' ...
-                    'עשה כמיטב יכולתך\n\n' ...
-                    'לחץ על רווח להמשיך.'];
-                show_ptb_text(window, windowRect, transition_text, true, 36);
+                    'עשו כמיטב יכולתכם\n\n\n' ...
+                    'יש ללחוץ על מקש הרווח בשביל להמשיך.'];
+                show_ptb_text(window, windowRect, transition_text, true, 34);
             end
             
             practice_path = fullfile(current_file.folder, current_file.name);
@@ -211,9 +216,9 @@ function practice_data = run_practice_phase(window, windowRect, dirs, config, vo
                 num_beats = 20;
             end
             
-            trial_text = sprintf('תרגול %d מתוך %d\n\nיש ללחוץ על מקש הרווח בשביל להתחיל', ...
+            trial_text = sprintf('תרגול %d מתוך %d\n\n\nיש ללחוץ על מקש הרווח בשביל להתחיל', ...
                 p, total_tapping_files);
-            show_ptb_text(window, windowRect, trial_text, true, 36);
+            show_ptb_text(window, windowRect, trial_text, true, 34);
             
             % Re-connect MIDI device before each trial
             clear midi_device;
@@ -303,18 +308,18 @@ function practice_data = run_practice_phase(window, windowRect, dirs, config, vo
             
             % Show feedback
             feedback_text = sprintf('זיהית %d מתוך %d פעימות', detected_beats, num_beats_analyzed);
-            show_ptb_text(window, windowRect, feedback_text, true, 40);
+            show_ptb_text(window, windowRect, feedback_text, true, 38);
         end
         
         %% === ASK TO REPEAT PRACTICE ===
         repeat_text = [...
-            'תרגול ההקשה הושלם!\n\n' ...
-            'האם תרצה לחזור על התרגול?\n\n' ...
-            'לחץ כ כדי לחזור על התרגול\n' ...
-            'לחץ ל כדי להמשיך לניסוי'];
+            'תרגול ההקשה הושלם!\n\n\n' ...
+            'האם ברצונך לחזור על התרגול?\n\n\n' ...
+            'יש ללחוץ כ כדי לחזור על התרגול\n' ...
+            'יש ללחוץ ל כדי להמשיך לניסוי'];
         
         Screen('FillRect', window, [255 255 255]);
-        Screen('TextSize', window, 32);
+        Screen('TextSize', window, 34);
         DrawFormattedText(window, reverse_hebrew(repeat_text), 'center', 'center', [0 0 0]);
         Screen('Flip', window);
         
@@ -348,40 +353,47 @@ function practice_data = run_practice_phase(window, windowRect, dirs, config, vo
     
     %% === PRACTICE COMPLETE ===
     complete_text = [...
-        'התרגול הושלם!\n\n' ...
-        'אתה מוכן כעת להתחיל את הניסוי הראשי.\n\n' ...
-        'זכור:\n' ...
-        ' חלק 1: דרג את ההנאה שלך כשמופיעה הבקשה\n' ...
-        ' חלק 2: הקש יחד עם הקצב\n\n' ...
-        'לחץ על רווח כאשר אתה מוכן להתחיל.'];
+        'התרגול הושלם!\n\n\n' ...
+        'כעת ניתן להתחיל בניסוי!\n\n\n' ...
+        'יש ללחוץ על מקש הרווח כשברצונך להתחיל.'];
     
-    show_ptb_text(window, windowRect, complete_text, true, 30);
+    show_ptb_text(window, windowRect, complete_text, true, 36);
 end
 
 
 function [bpm, num_beats] = extract_bpm_and_beats(filename)
 % Extract BPM and beat count from filename
-% Handles formats:
-%   "Practice1_no_metronome_130BPM_20beats.wav"
-%   "Practice1_with_metronome_20beats_130BPM.wav"
+% Handles both formats: "130BPM" and "BPM130"
 
     [~, name, ~] = fileparts(filename);
     name_lower = lower(name);
     
-    % Extract BPM
-    bpm_match = regexp(name_lower, '(\d+)\s*bpm', 'tokens');
+    % Extract BPM - handle both "130bpm" and "bpm130" formats
+    bpm_match = regexp(name_lower, '(\d+)\s*bpm', 'tokens');  % Format: 130BPM
     if ~isempty(bpm_match)
         bpm = str2double(bpm_match{1}{1});
     else
-        bpm = [];
+        % Try alternate format: BPM130
+        bpm_match = regexp(name_lower, 'bpm\s*(\d+)', 'tokens');
+        if ~isempty(bpm_match)
+            bpm = str2double(bpm_match{1}{1});
+        else
+            bpm = [];
+        end
     end
     
-    % Extract beat count
+    % Extract beat count - handle both "100beats" and "beats100" formats
     beats_match = regexp(name_lower, '(\d+)\s*beats', 'tokens');
     if ~isempty(beats_match)
         num_beats = str2double(beats_match{1}{1});
     else
-        num_beats = [];
+        % Try alternate format: beats100
+        beats_match = regexp(name_lower, 'beats\s*(\d+)', 'tokens');
+        if ~isempty(beats_match)
+            num_beats = str2double(beats_match{1}{1});
+        else
+            num_beats = [];
+        end
     end
 end
 
@@ -452,7 +464,7 @@ function tap_times = run_practice_tapping_trial(window, windowRect, audio_data, 
             centerX, centerY - crossLength, centerX, centerY + crossLength, crossWidth);
         
         Screen('TextSize', window, 28);
-        DrawFormattedText(window, reverse_hebrew('הקש עם הקצב'), 'center', centerY + 100, [100 100 100]);
+        DrawFormattedText(window, reverse_hebrew('הקישו עם הקצב'), 'center', centerY + 100, [100 100 100]);
         
         Screen('Flip', window);
         
@@ -506,7 +518,8 @@ function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, wind
     song_duration = num_beats * ibi;
     
     % Rating times: 0.25 and 0.75 of duration (shifted by metronome duration)
-    rating_times = [0.25 * song_duration, 0.75 * song_duration] + metronome_duration;
+    rating_times_music = [0.25 * song_duration, 0.75 * song_duration];
+    rating_times = rating_times_music + metronome_duration;
     num_ratings = 2;
     
     fprintf('Practice rating: duration=%.2fs, prompts at %.2fs and %.2fs\n', ...
@@ -516,11 +529,12 @@ function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, wind
     pleasure_data.ratings = [];
     pleasure_data.timestamps = [];
     pleasure_data.response_times = [];
+    pleasure_data.rating_appearance_times = [];  % When each rating prompt appeared
     
     ratings_collected = false(1, num_ratings);
     
     % Rating prompt text
-    rating_prompt_line1 = 'דרג את ההנאה שלך (1-5)';
+    rating_prompt_line1 = 'דרגו את ההנאה שלכם (1-5)';
     rating_prompt_line2 = '1 = מוסיקה כלל לא נעימה';
     rating_prompt_line3 = '5 = מוסיקה נעימה מאוד';
     
@@ -612,6 +626,7 @@ function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, wind
                 pleasure_data.ratings(end+1) = rating_value;
                 pleasure_data.timestamps(end+1) = rating_times(current_rating_idx);
                 pleasure_data.response_times(end+1) = response_time;
+                pleasure_data.rating_appearance_times(end+1) = rating_times_music(current_rating_idx);
                 
                 ratings_collected(current_rating_idx) = true;
                 showing_rating_prompt = false;
@@ -632,6 +647,7 @@ function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, wind
                 pleasure_data.ratings(end+1) = NaN;
                 pleasure_data.timestamps(end+1) = rating_times(current_rating_idx);
                 pleasure_data.response_times(end+1) = NaN;
+                pleasure_data.rating_appearance_times(end+1) = rating_times_music(current_rating_idx);
                 
                 ratings_collected(current_rating_idx) = true;
                 showing_rating_prompt = false;

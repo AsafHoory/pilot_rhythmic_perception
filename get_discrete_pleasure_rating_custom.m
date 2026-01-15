@@ -139,7 +139,8 @@ function pleasure_data = get_discrete_pleasure_rating_custom(audio_data, sample_
             if rating_value > 0
                 % Record rating
                 pleasure_data.ratings(end+1) = rating_value;
-                pleasure_data.timestamps(end+1) = rating_times(current_rating_idx);
+                % Store timestamp relative to MUSIC START (subtract metronome duration)
+                pleasure_data.timestamps(end+1) = rating_times(current_rating_idx) - metronome_duration;
                 pleasure_data.response_times(end+1) = response_time;
                 
                 ratings_collected(current_rating_idx) = true;
@@ -162,7 +163,8 @@ function pleasure_data = get_discrete_pleasure_rating_custom(audio_data, sample_
             elseif response_time > rating_timeout
                 % Timeout
                 pleasure_data.ratings(end+1) = NaN;
-                pleasure_data.timestamps(end+1) = rating_times(current_rating_idx);
+                % Store timestamp relative to MUSIC START (subtract metronome duration)
+                pleasure_data.timestamps(end+1) = rating_times(current_rating_idx) - metronome_duration;
                 pleasure_data.response_times(end+1) = NaN;
                 
                 ratings_collected(current_rating_idx) = true;

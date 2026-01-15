@@ -50,10 +50,11 @@ function show_ptb_text(window, windowRect, text_content, wait_for_key, font_size
     % Flip to screen
     Screen('Flip', window);
     
-    % Wait for SPACEBAR only
+    % Wait for SPACEBAR only (with ESC abort option)
     if wait_for_key
         KbName('UnifyKeyNames');
         spaceKey = KbName('space');
+        escapeKey = KbName('ESCAPE');
         
         % Capture keyboard for PTB (important for debug mode!)
         ListenChar(2);  % Suppress keyboard to MATLAB, capture for PTB
@@ -61,8 +62,16 @@ function show_ptb_text(window, windowRect, text_content, wait_for_key, font_size
         pressed = false;
         while ~pressed
             [keyIsDown, ~, keyCode] = KbCheck(-1);
-            if keyIsDown && keyCode(spaceKey)
-                pressed = true;
+            if keyIsDown
+                if keyCode(spaceKey)
+                    pressed = true;
+                elseif keyCode(escapeKey)
+                    % Cleanup and abort
+                    ListenChar(0);
+                    ShowCursor;
+                    sca;  % Close all PTB screens
+                    error('Experiment aborted by user (ESC pressed)');
+                end
             end
             WaitSecs(0.01);
         end

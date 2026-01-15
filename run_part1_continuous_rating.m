@@ -17,22 +17,29 @@ function rating_data = run_part1_continuous_rating(window, windowRect, song_list
     % Initialize output
     rating_data = struct;
     
-    % Instructions for Part 1 (Hebrew - singular masculine)
+    % Instructions for Part 1
     instructions_part1 = [...
-        'חלק 1: דירוג הנאה\n\n' ...
-        'בחלק זה, תקשיב לקטעי מוזיקה.\n\n' ...
-        'לפני כל קטע, תשמע 8 פעימות מטרונום\n' ...
+        'חלק 1: דירוג הנאה\n\n\n' ...
+        'בחלק זה, יושמעו קטעי מוזיקה.\n\n' ...
+        'לפני כל קטע, יושמעו 8 פעימות מטרונום\n' ...
         'שיעזרו לך בזיהוי הקצב.\n\n' ...
-        'במהלך ההאזנה, תתבקש לדרג את ההנאה שלך\n' ...
-        'באמצעות מקשי המספרים במקלדת (1-5).\n\n' ...
+        'במהלך ההאזנה, יש לדרג את ההנאה שלך\n' ...
+        'באמצעות מקשי המספרים במקלדת (1-5).\n\n\n' ...
         '1 = מוסיקה כלל לא נעימה\n' ...
-        '5 = מוסיקה נעימה מאוד\n\n' ...
-        'דרג מהר ככל האפשר כשמופיעה הבקשה.'];
+        '5 = מוסיקה נעימה מאוד\n\n\n' ...
+        'יש לדרג מהר ככל האפשר כשמופיעה הבקשה\n' ...
+        'יש ללחוץ על מקש הרווח בשביל להמשיך.'];
     
-    show_ptb_text(window, windowRect, instructions_part1, true, 32);
+    show_ptb_text(window, windowRect, instructions_part1, true, 34);
     
     % Ready screen
-    show_ptb_text(window, windowRect, 'התכונן...\n\nהשיר הראשון יתחיל בקרוב. לחץ על רווח כדי להתחיל.', true, 40);
+    ready_text = [...
+        'השיר הראשון יתחיל בקרוב.\n\n\n' ...
+        'יש להתכונן על ידי הכנת האצבעות השלישית והשנייה ביד שמאל\n' ...
+        'על הספרות אחד ושתיים\n\n' ... 
+        'והכנת האצבעות השנייה, השלישית והרביעית ביד ימין\n' ...
+        'על הספרות שלוש, ארבע וחמש'];
+    show_ptb_text(window, windowRect, ready_text, true, 32);
     
     % Loop through songs
     for i = 1:length(song_list.randomized_list)
@@ -49,6 +56,24 @@ function rating_data = run_part1_continuous_rating(window, windowRect, song_list
         
         % Extract BPM and num_beats from filename
         [~, songName, ~] = fileparts(songPath);
+        
+        % Pre-extract BPM and beats for trimming
+        [bpm_pre, num_beats_pre] = extract_bpm_and_beats_from_name(songName);
+        
+        % Trim audio after the last beat (removes trailing silence)
+        if ~isempty(bpm_pre) && ~isempty(num_beats_pre)
+            ibi_trim = 60 / bpm_pre;
+            original_duration = length(y) / Fs;
+            % Cut at last beat + one additional beat duration (to include the last beat fully)
+            trim_time = num_beats_pre * ibi_trim;
+            trim_samples = round(trim_time * Fs);
+            
+            if trim_samples < length(y)
+                y = y(1:trim_samples);
+                fprintf('Song %d: Trimmed audio from %.2fs to %.2fs (removed %.2fs silence)\n', ...
+                    i, original_duration, trim_time, original_duration - trim_time);
+            end
+        end
         
         % Check if this is a tempo-changing stimulus
         is_tempo_change_straight = contains(lower(songName), 'tempochange_straight');
@@ -130,22 +155,24 @@ function rating_data = run_part1_continuous_rating(window, windowRect, song_list
         
         % Brief break screen between songs
         if i < length(song_list.randomized_list)
-            show_ptb_text(window, windowRect, ...
-                sprintf('שיר %d מתוך %d הושלם.\n\nלחץ על רווח לשיר הבא.', ...
-                i, length(song_list.randomized_list)), true, 32);
+            break_msg = sprintf('שיר %d מתוך %d הושלם.\n\n\nיש ללחוץ על מקש הרווח בשביל להתקדם לשיר הבא.', ...
+                i, length(song_list.randomized_list));
+            show_ptb_text(window, windowRect, break_msg, true, 36);
         end
     end
     
     % Part 1 complete message
-    show_ptb_text(window, windowRect, ...
-        'חלק 1 הושלם!\n\nסיימת את משימת הדירוג.\n\nאנא לחץ על רווח להוראות נוספות.', ...
-        true, 36);
+    completion_text = [...
+        'חלק 1 הושלם!\n\n\n' ...
+        'סיימת את משימת הדירוג.\n\n\n' ...
+        'יש ללחוץ על מקש הרווח בשביל לקבל הוראות נוספות.'];
+    show_ptb_text(window, windowRect, completion_text, true, 38);
 end
 
 
 function [bpm, num_beats] = extract_bpm_and_beats_from_name(filename)
 % Extract BPM and beat count from filename
-% Expected format: "Name_XXXbpm_YYbeats..." (e.g., "song_130BPM_100beats.wav")
+% Handles both formats: "130BPM" and "BPM130"
 
     if isempty(filename)
         bpm = [];
@@ -155,20 +182,32 @@ function [bpm, num_beats] = extract_bpm_and_beats_from_name(filename)
 
     name_lower = lower(filename);
     
-    % Extract BPM
-    bpm_match = regexp(name_lower, '(\d+)\s*bpm', 'tokens');
+    % Extract BPM - handle both "130bpm" and "bpm130" formats
+    bpm_match = regexp(name_lower, '(\d+)\s*bpm', 'tokens');  % Format: 130BPM
     if ~isempty(bpm_match)
         bpm = str2double(bpm_match{1}{1});
     else
-        bpm = [];
+        % Try alternate format: BPM130
+        bpm_match = regexp(name_lower, 'bpm\s*(\d+)', 'tokens');
+        if ~isempty(bpm_match)
+            bpm = str2double(bpm_match{1}{1});
+        else
+            bpm = [];
+        end
     end
     
-    % Extract beat count
+    % Extract beat count - handle both "100beats" and "beats100" formats
     beats_match = regexp(name_lower, '(\d+)\s*beats', 'tokens');
     if ~isempty(beats_match)
         num_beats = str2double(beats_match{1}{1});
     else
-        num_beats = [];
+        % Try alternate format: beats100
+        beats_match = regexp(name_lower, 'beats\s*(\d+)', 'tokens');
+        if ~isempty(beats_match)
+            num_beats = str2double(beats_match{1}{1});
+        else
+            num_beats = [];
+        end
     end
 end
 

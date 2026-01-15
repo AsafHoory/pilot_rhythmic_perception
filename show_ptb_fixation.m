@@ -36,9 +36,22 @@ function show_ptb_fixation(window, windowRect, duration)
     % Flip to screen
     Screen('Flip', window);
     
-    % Wait if duration specified
+    % Wait if duration specified (with ESC abort option)
     if duration > 0
-        WaitSecs(duration);
+        KbName('UnifyKeyNames');
+        escapeKey = KbName('ESCAPE');
+        
+        start_time = GetSecs;
+        while (GetSecs - start_time) < duration
+            [~, ~, keyCode] = KbCheck(-1);
+            if keyCode(escapeKey)
+                % Cleanup and abort
+                ShowCursor;
+                sca;  % Close all PTB screens
+                error('Experiment aborted by user (ESC pressed)');
+            end
+            WaitSecs(0.01);
+        end
     end
 end
 

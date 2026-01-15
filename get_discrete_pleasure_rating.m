@@ -31,36 +31,56 @@ function pleasure_data = get_discrete_pleasure_rating(audio_data, sample_rate, w
     black = [0 0 0];
     gray = [100 100 100];
     
-    % Calculate song duration from BPM and beats (NOT from audio file)
+    % Calculate expected song duration from BPM and beats
     ibi = 60 / bpm;  % Inter-beat interval in seconds
-    song_duration = num_beats * ibi;
+    expected_duration = num_beats * ibi;
     
-    % Generate metronome audio
+    % Calculate ACTUAL song duration from audio file (to handle sample rate differences)
+    actual_audio_duration = length(audio_data) / sample_rate;
+    
+    % Use actual duration for loop timing (prevents early exit)
+    song_duration = max(expected_duration, actual_audio_duration);
+    
+    % Generate metronome audio at the SAME sample rate as the audio file
     [metronome_audio, metronome_duration] = generate_metronome_audio(bpm, 8, sample_rate);
     
-    % Divide into 10 parts, calculate middle of each part for rating prompts
+    % Rating appearance times (10 prompts throughout the excerpt)
+    % CRITICAL: Based on BPM and beats, NOT file duration
+    % This ensures ratings align with musical structure, not silence/padding
     num_parts = 10;
-    part_duration = song_duration / num_parts;
     
-    % Rating times: middle of each part (shifted by metronome duration)
-    rating_times = zeros(1, num_parts);
+    % Calculate rating times using MUSICAL GRID (BPM-based)
+    beats_per_section = num_beats / num_parts;  % e.g., 100 beats / 10 = 10 beats per section
+    
+    % Rating appears at the MIDDLE of each beat section
+    % Example: 100 beats total, 10 sections → ratings at beats 5, 15, 25, 35, ...
+    rating_times_music = zeros(1, num_parts);
     for i = 1:num_parts
-        part_start = (i - 1) * part_duration;
-        rating_times(i) = part_start + part_duration / 2;
+        % Middle beat of this section
+        middle_beat = (i - 0.5) * beats_per_section;  % (0.5*10=5, 1.5*10=15, 2.5*10=25, ...)
+        % Convert beats to seconds
+        rating_times_music(i) = middle_beat * ibi;  % ibi = 60/bpm
     end
-    rating_times = rating_times + metronome_duration;
     
-    fprintf('Song duration: %.2f seconds (based on %d beats at %d BPM)\n', song_duration, num_beats, bpm);
-    fprintf('Part duration: %.2f seconds\n', part_duration);
-    fprintf('Rating times (seconds): ');
-    fprintf('%.2f ', rating_times);
+    % Shift by metronome duration for actual playback timing
+    rating_times = rating_times_music + metronome_duration;
+    
+    fprintf('Expected duration: %.2f seconds (based on %d beats at %d BPM)\n', expected_duration, num_beats, bpm);
+    fprintf('Actual audio duration: %.2f seconds (from file at %d Hz)\n', actual_audio_duration, sample_rate);
+    fprintf('Loop duration: %.2f seconds\n', song_duration);
+    fprintf('Number of rating prompts: %d\n', num_parts);
+    fprintf('Beats per section: %.1f\n', beats_per_section);
+    fprintf('Rating times (BPM-based, music-relative, seconds): ');
+    fprintf('%.4f ', rating_times_music);
     fprintf('\n');
     
-    % Initialize data storage
-    pleasure_data.ratings = [];
-    pleasure_data.timestamps = [];
-    pleasure_data.response_times = [];
-    pleasure_data.rating_parts = [];
+    % Initialize data storage with pre-allocated arrays
+    % Pre-fill with NaN/defaults to avoid missing data if loop ends early
+    pleasure_data.ratings = NaN(1, num_parts);
+    pleasure_data.timestamps = NaN(1, num_parts);
+    pleasure_data.response_times = NaN(1, num_parts);
+    pleasure_data.rating_parts = 1:num_parts;
+    pleasure_data.rating_appearance_times = rating_times_music;  % Pre-fill with expected times
     pleasure_data.metronome_duration = metronome_duration;  % Store for data analysis
     
     % Track which ratings have been collected
@@ -120,18 +140,38 @@ function pleasure_data = get_discrete_pleasure_rating(audio_data, sample_rate, w
     
     % Main loop - runs for metronome + song duration
     total_duration = metronome_duration + song_duration;
+    
+    % Audio-anchored timing: track audio playback position
     while (GetSecs - start_time) < total_duration
+        % Use both system time and audio status for robust timing
         current_time = GetSecs - start_time;
         
+        % Get audio playback status (for debugging drift)
+        audio_status = PsychPortAudio('GetStatus', pahandle);
+        if audio_status.Active
+            % Audio is still playing - use playback position if available
+            % This helps detect sample rate mismatches
+            if isfield(audio_status, 'PositionSecs')
+                audio_position = audio_status.PositionSecs;
+            else
+                audio_position = current_time;
+            end
+        else
+            % Audio finished early - continue with system time
+            audio_position = current_time;
+        end
+        
         % Check if we should show a rating prompt
+        % Use audio_position for timing (more accurate than system clock)
         if ~showing_rating_prompt
             for part = 1:num_parts
-                if ~ratings_collected(part) && current_time >= rating_times(part)
+                if ~ratings_collected(part) && audio_position >= rating_times(part)
                     % Start showing rating prompt for this part
                     showing_rating_prompt = true;
                     current_rating_part = part;
                     prompt_start_time = GetSecs;
-                    fprintf('Showing rating prompt for part %d at time %.2f\n', part, current_time);
+                    fprintf('Showing rating prompt for part %d at system time %.2f (audio pos %.2f)\n', ...
+                        part, current_time, audio_position);
                     break;
                 end
             end
@@ -178,11 +218,12 @@ function pleasure_data = get_discrete_pleasure_rating(audio_data, sample_rate, w
             % If valid rating received or timeout
             response_time = GetSecs - prompt_start_time;
             if rating_value > 0
-                % Record the rating
-                pleasure_data.ratings(end+1) = rating_value;
-                pleasure_data.timestamps(end+1) = rating_times(current_rating_part);
-                pleasure_data.response_times(end+1) = response_time;
-                pleasure_data.rating_parts(end+1) = current_rating_part;
+                % Record the rating (use array indexing to avoid NaNs)
+                pleasure_data.ratings(current_rating_part) = rating_value;
+                % Store timestamp relative to MUSIC START (subtract metronome duration)
+                pleasure_data.timestamps(current_rating_part) = rating_times(current_rating_part) - metronome_duration;
+                pleasure_data.response_times(current_rating_part) = response_time;
+                % rating_parts and rating_appearance_times already pre-filled
                 
                 ratings_collected(current_rating_part) = true;
                 showing_rating_prompt = false;
@@ -203,11 +244,9 @@ function pleasure_data = get_discrete_pleasure_rating(audio_data, sample_rate, w
                 end
                 
             elseif response_time > rating_timeout
-                % Timeout - record as NaN
-                pleasure_data.ratings(end+1) = NaN;
-                pleasure_data.timestamps(end+1) = rating_times(current_rating_part);
-                pleasure_data.response_times(end+1) = NaN;
-                pleasure_data.rating_parts(end+1) = current_rating_part;
+                % Timeout - record timestamp when prompt appeared
+                pleasure_data.timestamps(current_rating_part) = rating_times(current_rating_part) - metronome_duration;
+                % ratings, response_times already NaN, appearance_times already pre-filled
                 
                 ratings_collected(current_rating_part) = true;
                 showing_rating_prompt = false;

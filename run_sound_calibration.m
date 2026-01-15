@@ -14,7 +14,7 @@ function volume = run_sound_calibration(window, windowRect, dirs)
 
     %% === INSTRUCTIONS ===
     instructions = [...
-        'לפני שנתחיל, עלינו לכוון את עוצמת הצליל.\n\n' ...
+        'לפני שנתחיל, יש לכוון את עוצמת הצליל לעוצמה הנוחה לך.\n\n' ...
         'כעת תשמעו קטע מוזיקה לדוגמה.\n' ...
         'השתמשו בעכבר כדי לכוון את עוצמת הצליל לרמה נוחה.\n\n' ...
         'הזיזו שמאלה להפחתת עוצמה.\n' ...
@@ -81,7 +81,7 @@ function volume = run_sound_calibration(window, windowRect, dirs)
     spaceKey = KbName('space');
     
     %% === WAIT FOR USER TO START CALIBRATION ===
-    show_ptb_text(window, windowRect, 'לחצו על רווח כדי להתחיל את הכיול', true, 40);
+    show_ptb_text(window, windowRect, 'יש ללחוץ על מקש הרווח בשביל להתחיל את הכיול', true, 40);
     
     % Start looped playback AFTER user presses space (so audio starts with calibration)
     PsychPortAudio('Start', pahandle, 0, 0, 1);  % 0 = infinite loop
@@ -176,7 +176,7 @@ function volume = run_sound_calibration(window, windowRect, dirs)
     
     % Add instruction to press space
     Screen('TextSize', window, 24);
-    DrawFormattedText(window, reverse_hebrew('לחצו על רווח כדי להמשיך'), ...
+    DrawFormattedText(window, reverse_hebrew('יש ללחוץ על מקש הרווח בשביל להמשיך'), ...
         'center', screenHeight - 80, gray);
     
     Screen('Flip', window);

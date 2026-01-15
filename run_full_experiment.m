@@ -29,16 +29,43 @@ function run_full_experiment()
     %% ====== GET EXPERIMENTER INPUT ======
     fprintf('=== BEAT EXPERIMENT ===\n\n');
     
-    % Get participant info
-    participant_id = input('Enter participant ID: ', 's');
-    if isempty(participant_id)
-        participant_id = 'test';
+    % Get participant info using GUI dialog
+    prompt = {'Subject Number:', 'Session Number:'};
+    dlgtitle = 'Beat Experiment - Subject Information';
+    dims = [1 50];
+    definput = {'', '1'};
+    
+    valid_input = false;
+    while ~valid_input
+        answer = inputdlg(prompt, dlgtitle, dims, definput);
+        
+        % Check if user cancelled
+        if isempty(answer)
+            error('Experiment cancelled by user.');
+        end
+        
+        % Extract values
+        participant_id = strtrim(answer{1});
+        session_str = strtrim(answer{2});
+        
+        % Validate participant ID
+        if isempty(participant_id)
+            uiwait(msgbox('Subject Number cannot be empty. Please try again.', 'Invalid Input', 'error'));
+            continue;
+        end
+        
+        % Validate and convert session number
+        session = str2double(session_str);
+        if isnan(session) || session < 1 || mod(session, 1) ~= 0
+            uiwait(msgbox('Session Number must be a positive integer. Please try again.', 'Invalid Input', 'error'));
+            continue;
+        end
+        
+        valid_input = true;
     end
     
-    session = input('Enter session number (default 1): ');
-    if isempty(session)
-        session = 1;
-    end
+    fprintf('Subject ID: %s\n', participant_id);
+    fprintf('Session: %d\n', session);
     
     % Experiment parameters - use directories and config
     params.wav_folder = dirs.stimuli;
@@ -103,7 +130,16 @@ function run_full_experiment()
         HideCursor(window);
         
         %% ====== WELCOME SCREEN ======
-        show_ptb_text(window, windowRect, 'ברוכים הבאים לניסוי', true, 48);
+        % Screen 1: Welcome title (large)
+        show_ptb_text(window, windowRect, '!ברוכים הבאים לניסוי', true, 52);
+        
+        % Screen 2: Experiment overview
+        overview_text = [...
+            'בניסוי יושמעו מספר קטעים מוזיקליים.\n\n' ...
+            'במהלך הניסוי נבקש ממך לדרג את הנאתך מהקטעים.\n' ...
+            'לאחר מכן נבקש ממך לתופף יחד איתם.\n\n\n' ...
+            'בכל שאלה שמתעוררת, יש לפנות לנסיין בשביל לקבל מענה.'];
+        show_ptb_text(window, windowRect, overview_text, true, 34);
         
         %% ====== SOUND CALIBRATION ======
         if config.has_calibration
@@ -130,12 +166,9 @@ function run_full_experiment()
         fprintf('Part 1 data saved.\n');
         
         %% ====== BREAK BETWEEN PARTS ======
-        break_text = [...
-            'חלק 1 הושלם!\n\n' ...
-            'כאשר תהיה מוכן לחלק 2 (הקשה),\n' ...
-            'לחץ על מקש הרווח.'];
+        break_text = 'יש ללחוץ על מקש הרווח כאשר ברצונך להתחיל את חלק 2';
         
-        show_ptb_text(window, windowRect, break_text, true, 36);
+        show_ptb_text(window, windowRect, break_text, true, 38);
         
         %% ====== PART 2: TAPPING ======
         fprintf('\n--- Starting Part 2: Tapping ---\n');
@@ -163,11 +196,11 @@ function run_full_experiment()
         
         % Thank you screen
         thank_you_text = [...
-            'הניסוי הושלם!\n\n' ...
-            'תודה רבה על השתתפותך.\n\n' ...
-            'אנא עדכן את הנסיין.'];
+            'הניסוי הושלם!\n\n\n' ...
+            'תודה רבה על השתתפותך.\n\n\n' ...
+            'יש לעדכן את הנסיין.'];
         
-        show_ptb_text(window, windowRect, thank_you_text, true, 40);
+        show_ptb_text(window, windowRect, thank_you_text, true, 42);
         
         %% ====== CLEANUP ======
         ShowCursor;

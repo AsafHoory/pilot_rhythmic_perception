@@ -21,19 +21,23 @@ function tapping_data = run_part2_tapping(window, windowRect, song_list, params)
     
     % Instructions for Part 2
     instructions_part2 = [...
-        'חלק 2: הקשה עם הקצב\n\n' ...
-        'בחלק זה, תקשיב לאותם קטעי מוזיקה.\n\n' ...
+        'חלק 2: הקשה עם הקצב\n\n\n' ...
+        'בחלק זה, יושמעו אותם קטעי מוזיקה.\n\n' ...
         'המשימה שלך היא להקיש יחד עם הקצב.\n\n' ...
-        'לפני כל קטע, תשמע 8 פעימות מטרונום\n' ...
-        'שידריכו אותך לקצב.\n\n' ...
-        'השתמש באצבע להקיש על מכשיר התגובה\n' ...
-        'בסנכרון עם קצב המוזיקה.\n\n' ...
-        'נסה להיות מדויק ככל האפשר בהקשה.'];
+        'לפני כל קטע, יושמעו 8 פעימות מטרונום\n' ...
+        'שיעזרו לך בזיהוי הקצב.\n\n' ...
+        'יש להשתמש באצבע בשביל להקיש על מכשיר התגובה\n' ...
+        'בסנכרון עם קצב המוזיקה.\n\n\n' ...
+        'יש לנסות להיות מדויק ככל האפשר בהקשה.'];
     
-    show_ptb_text(window, windowRect, instructions_part2, true, 32);
+    show_ptb_text(window, windowRect, instructions_part2, true, 34);
     
     % Ready screen
-    show_ptb_text(window, windowRect, 'התכונן להקיש!\n\nהשיר הראשון יתחיל בקרוב.\n\nלחץ על רווח כדי להתחיל.', true, 40);
+    ready_text = [...
+        'יש להכונן!\n\n\n' ...
+        'השיר הראשון יתחיל בקרוב.\n\n\n' ...
+        'יש ללחוץ על מקש הרווח בשביל להתחיל.'];
+    show_ptb_text(window, windowRect, ready_text, true, 36);
     
     %% === INITIALIZE MIDI DEVICE ===
     midi_device = [];
@@ -61,10 +65,28 @@ function tapping_data = run_part2_tapping(window, windowRect, song_list, params)
             y = y(:, 1);
         end
         
-        full_audio_duration = length(y) / Fs;
-        
         % Extract BPM and beat count from filename
         [~, songName, ~] = fileparts(songPath);
+        
+        % Pre-extract BPM and beats for trimming
+        [bpm_pre, num_beats_pre] = extract_bpm_and_beats(songName);
+        
+        % Trim audio after the last beat (removes trailing silence)
+        if ~isempty(bpm_pre) && ~isempty(num_beats_pre)
+            ibi_trim = 60 / bpm_pre;
+            original_duration = length(y) / Fs;
+            % Cut at last beat + one additional beat duration (to include the last beat fully)
+            trim_time = num_beats_pre * ibi_trim;
+            trim_samples = round(trim_time * Fs);
+            
+            if trim_samples < length(y)
+                y = y(1:trim_samples);
+                fprintf('Song %d: Trimmed audio from %.2fs to %.2fs (removed %.2fs silence)\n', ...
+                    i, original_duration, trim_time, original_duration - trim_time);
+            end
+        end
+        
+        full_audio_duration = length(y) / Fs;
         
         % Check if this is a special tempo-changing stimulus
         is_tempo_change_straight = contains(lower(songName), 'tempochange_straight');
@@ -263,45 +285,52 @@ function tapping_data = run_part2_tapping(window, windowRect, song_list, params)
         
         % Break screen between songs
         if i < length(song_list.randomized_list)
-            show_ptb_text(window, windowRect, ...
-                sprintf('שיר %d מתוך %d הושלם.\n\nלחץ על רווח לשיר הבא.', ...
-                i, length(song_list.randomized_list)), true, 32);
+            break_msg = sprintf('שיר %d מתוך %d הושלם.\n\n\nיש ללחוץ על מקש הרווח בשביל לעבור לשיר הבא.', ...
+                i, length(song_list.randomized_list));
+            show_ptb_text(window, windowRect, break_msg, true, 36);
         end
     end
     
     % Part 2 complete message
-    show_ptb_text(window, windowRect, ...
-        'חלק 2 הושלם!\n\nסיימת את חלק ההקשה!', ...
-        true, 36);
+    completion_text = [...
+        'חלק 2 הושלם!\n\n\n' ...
+        'סיימת את חלק ההקשה!'];
+    show_ptb_text(window, windowRect, completion_text, true, 38);
 end
 
 
 function [bpm, num_beats] = extract_bpm_and_beats(filename)
 % Extract BPM and beat count from filename
-% Expected format: "Name_XXXbpm_YYbeats" or "Name_XXXbpm_YYbeats.wav"
-% Example: "Practice_130BPM_40beats" -> bpm=130, num_beats=40
+% Handles both formats: "130BPM" and "BPM130"
 
     name_lower = lower(filename);
     
-    % Extract BPM
-    bpm_match = regexp(name_lower, '(\d+)\s*bpm', 'tokens');
+    % Extract BPM - handle both "130bpm" and "bpm130" formats
+    bpm_match = regexp(name_lower, '(\d+)\s*bpm', 'tokens');  % Format: 130BPM
     if ~isempty(bpm_match)
         bpm = str2double(bpm_match{1}{1});
     else
-        numbers = regexp(filename, '\d+', 'match');
-        if ~isempty(numbers)
-            bpm = str2double(numbers{end});
+        % Try alternate format: BPM130
+        bpm_match = regexp(name_lower, 'bpm\s*(\d+)', 'tokens');
+        if ~isempty(bpm_match)
+            bpm = str2double(bpm_match{1}{1});
         else
             bpm = [];
         end
     end
     
-    % Extract beat count
+    % Extract beat count - handle both "100beats" and "beats100" formats
     beats_match = regexp(name_lower, '(\d+)\s*beats', 'tokens');
     if ~isempty(beats_match)
         num_beats = str2double(beats_match{1}{1});
     else
-        num_beats = [];
+        % Try alternate format: beats100
+        beats_match = regexp(name_lower, 'beats\s*(\d+)', 'tokens');
+        if ~isempty(beats_match)
+            num_beats = str2double(beats_match{1}{1});
+        else
+            num_beats = [];
+        end
     end
 end
 
