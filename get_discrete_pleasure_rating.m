@@ -44,23 +44,44 @@ function pleasure_data = get_discrete_pleasure_rating(audio_data, sample_rate, w
     % Generate metronome audio at the SAME sample rate as the audio file
     [metronome_audio, metronome_duration] = generate_metronome_audio(bpm, 8, sample_rate);
     
-    % Rating appearance times (10 prompts throughout the excerpt)
-    % CRITICAL: Based on BPM and beats, NOT file duration
-    % This ensures ratings align with musical structure, not silence/padding
-    num_parts = 10;
+    % Rating appearance times - Beat-based timing
+    % Plus2: 2 seconds AFTER beats [1, 21, 41, 61, 81]
+    % Minus2: 2 seconds BEFORE beats [21, 41, 61, 81, 101 (end)]
     
-    % Calculate rating times using MUSICAL GRID (BPM-based)
-    beats_per_section = num_beats / num_parts;  % e.g., 100 beats / 10 = 10 beats per section
+    % Target beats for plus2 timing (beginning and every 20 beats)
+    plus2_beat_nums = [1, 21, 41, 61, 81];
     
-    % Rating appears at the MIDDLE of each beat section
-    % Example: 100 beats total, 10 sections → ratings at beats 5, 15, 25, 35, ...
-    rating_times_music = zeros(1, num_parts);
-    for i = 1:num_parts
-        % Middle beat of this section
-        middle_beat = (i - 0.5) * beats_per_section;  % (0.5*10=5, 1.5*10=15, 2.5*10=25, ...)
-        % Convert beats to seconds
-        rating_times_music(i) = middle_beat * ibi;  % ibi = 60/bpm
+    % Calculate beat times (beat N starts at time (N-1) * IBI)
+    plus2_beat_times = (plus2_beat_nums - 1) * ibi;
+    
+    % Plus2: 2 seconds AFTER each target beat
+    plus2_times = plus2_beat_times + 2.0;
+    
+    % Minus2: 2 seconds BEFORE beats [21, 41, 61, 81, 101]
+    minus2_beat_nums = [21, 41, 61, 81, 101];
+    minus2_beat_times = (minus2_beat_nums - 1) * ibi;
+    minus2_times = minus2_beat_times - 2.0;
+    
+    % Add jitter to plus2 and minus2 times (2-3 seconds random)
+    plus2_times_jittered = plus2_times + rand(size(plus2_times));
+    minus2_times_jittered = minus2_times + rand(size(minus2_times));
+    
+    % Create combined array with 10 ratings (5 plus2 + 5 minus2)
+    rating_times_music = zeros(1, 10);
+    rating_types = cell(1, 10);
+    
+    for i = 1:5
+        rating_times_music(2*i - 1) = plus2_times_jittered(i);
+        rating_types{2*i - 1} = 'plus2';
+        rating_times_music(2*i) = minus2_times_jittered(i);
+        rating_types{2*i} = 'minus2';
     end
+    
+    % Sort chronologically while preserving type labels
+    [rating_times_music, sort_idx] = sort(rating_times_music);
+    rating_types = rating_types(sort_idx);
+    
+    num_parts = 10;  % 5 plus2 + 5 minus2
     
     % Shift by metronome duration for actual playback timing
     rating_times = rating_times_music + metronome_duration;
@@ -68,10 +89,12 @@ function pleasure_data = get_discrete_pleasure_rating(audio_data, sample_rate, w
     fprintf('Expected duration: %.2f seconds (based on %d beats at %d BPM)\n', expected_duration, num_beats, bpm);
     fprintf('Actual audio duration: %.2f seconds (from file at %d Hz)\n', actual_audio_duration, sample_rate);
     fprintf('Loop duration: %.2f seconds\n', song_duration);
-    fprintf('Number of rating prompts: %d\n', num_parts);
-    fprintf('Beats per section: %.1f\n', beats_per_section);
-    fprintf('Rating times (BPM-based, music-relative, seconds): ');
-    fprintf('%.4f ', rating_times_music);
+    fprintf('IBI: %.4f seconds\n', ibi);
+    fprintf('Number of rating prompts: %d (5 plus2 + 5 minus2)\n', num_parts);
+    fprintf('Plus2 times (2-3s after beats %s): ', mat2str(plus2_beat_nums));
+    fprintf('%.3f ', plus2_times_jittered);
+    fprintf('\nMinus2 times (2-3s before beats %s): ', mat2str(minus2_beat_nums));
+    fprintf('%.3f ', minus2_times_jittered);
     fprintf('\n');
     
     % Initialize data storage with pre-allocated arrays
@@ -80,8 +103,14 @@ function pleasure_data = get_discrete_pleasure_rating(audio_data, sample_rate, w
     pleasure_data.timestamps = NaN(1, num_parts);
     pleasure_data.response_times = NaN(1, num_parts);
     pleasure_data.rating_parts = 1:num_parts;
-    pleasure_data.rating_appearance_times = rating_times_music;  % Pre-fill with expected times
+    pleasure_data.rating_appearance_times_planned = rating_times_music;  % Planned trigger times
+    pleasure_data.rating_appearance_times_actual = NaN(1, num_parts);  % Actual appearance times
     pleasure_data.metronome_duration = metronome_duration;  % Store for data analysis
+    
+    % Store timing vectors separately for analysis
+    pleasure_data.plus2_times = plus2_times;
+    pleasure_data.minus2_times = minus2_times;
+    pleasure_data.rating_types = rating_types;  % Cell array with 'plus2' or 'minus2' for each rating
     
     % Track which ratings have been collected
     ratings_collected = false(1, num_parts);
@@ -91,10 +120,8 @@ function pleasure_data = get_discrete_pleasure_rating(audio_data, sample_rate, w
         volume = 0.5;
     end
     
-    % Rating prompt text (Hebrew)
-    rating_prompt_line1 = 'דרג את ההנאה שלך (1-5)';
-    rating_prompt_line2 = '1 = מוסיקה כלל לא נעימה';
-    rating_prompt_line3 = '5 = מוסיקה נעימה מאוד';
+    % Rating prompt text (Hebrew) - 4-point scale
+    rating_prompt_line1 = 'איך המוזיקה גורמת לך להרגיש עכשיו?';
     
     % Setup keyboard
     KbName('UnifyKeyNames');
@@ -103,20 +130,17 @@ function pleasure_data = get_discrete_pleasure_rating(audio_data, sample_rate, w
     key2 = KbName('2@');
     key3 = KbName('3#');
     key4 = KbName('4$');
-    key5 = KbName('5%');
     % Also support numpad keys
     try
         numpad1 = KbName('1');
         numpad2 = KbName('2');
         numpad3 = KbName('3');
         numpad4 = KbName('4');
-        numpad5 = KbName('5');
     catch
         numpad1 = key1;
         numpad2 = key2;
         numpad3 = key3;
         numpad4 = key4;
-        numpad5 = key5;
     end
     
     % Use PsychPortAudio for reliable playback
@@ -170,6 +194,10 @@ function pleasure_data = get_discrete_pleasure_rating(audio_data, sample_rate, w
                     showing_rating_prompt = true;
                     current_rating_part = part;
                     prompt_start_time = GetSecs;
+                    
+                    % Record actual appearance time (music-relative)
+                    pleasure_data.rating_appearance_times_actual(part) = audio_position - metronome_duration;
+                    
                     fprintf('Showing rating prompt for part %d at system time %.2f (audio pos %.2f)\n', ...
                         part, current_time, audio_position);
                     break;
@@ -183,15 +211,10 @@ function pleasure_data = get_discrete_pleasure_rating(audio_data, sample_rate, w
         if showing_rating_prompt
             % Show rating prompt
             Screen('TextSize', window, 40);
-            DrawFormattedText(window, reverse_hebrew(rating_prompt_line1), 'center', centerY - 80, black);
+            DrawFormattedText(window, reverse_hebrew(rating_prompt_line1), 'center', centerY - 200, black);
             
-            Screen('TextSize', window, 28);
-            DrawFormattedText(window, reverse_hebrew(rating_prompt_line2), 'center', centerY - 20, gray);
-            DrawFormattedText(window, reverse_hebrew(rating_prompt_line3), 'center', centerY + 20, gray);
-            
-            % Show keyboard numbers
-            Screen('TextSize', window, 50);
-            DrawFormattedText(window, '1    2    3    4    5', 'center', centerY + 100, black);
+            % Draw visual slider at quarter height (instead of bottom)
+            draw_visual_pleasure_slider(window, windowRect, screenHeight);
             
             % Check for keyboard response
             [keyIsDown, ~, keyCode] = KbCheck(-1);
@@ -206,8 +229,6 @@ function pleasure_data = get_discrete_pleasure_rating(audio_data, sample_rate, w
                     rating_value = 3;
                 elseif keyCode(key4) || keyCode(numpad4)
                     rating_value = 4;
-                elseif keyCode(key5) || keyCode(numpad5)
-                    rating_value = 5;
                 elseif keyCode(escapeKey)
                     ShowCursor;
                     sca;  % Close PsychToolbox window
@@ -293,6 +314,66 @@ function pleasure_data = get_discrete_pleasure_rating(audio_data, sample_rate, w
             fprintf('Mean rating: %.2f\n', mean(valid_ratings));
             fprintf('Mean response time: %.3f sec\n', nanmean(pleasure_data.response_times));
         end
+    end
+end
+
+
+function draw_visual_pleasure_slider(window, windowRect, screenHeight, current_trial, total_trials)
+% DRAW_VISUAL_PLEASURE_SLIDER - Draw a horizontal slider with 4 points
+
+    screenWidth = windowRect(3);
+    black = [0 0 0];
+    gray = [128 128 128];
+    
+    % Slider position at middle of screen
+    sliderY = screenHeight / 2;
+    
+    % Slider dimensions
+    sliderWidth = screenWidth * 0.6;  % 60% of screen width
+    sliderLeft = (screenWidth - sliderWidth) / 2;
+    sliderRight = sliderLeft + sliderWidth;
+    
+    % Draw horizontal line
+    Screen('DrawLine', window, gray, sliderLeft, sliderY, sliderRight, sliderY, 3);
+    
+    % Labels for 4 levels
+    labels = {'נטרלי', 'הנאה במידה נמוכה', 'הנאה במידה רבה', 'שיא של הנאה'};
+    
+    % Draw 4 tick marks and labels
+    for i = 1:4
+        % Calculate position along slider
+        if i == 1
+            tickX = sliderLeft;
+        elseif i == 4
+            tickX = sliderRight;
+        else
+            tickX = sliderLeft + (i-1) * sliderWidth / 3;
+        end
+        
+        % Draw vertical tick mark
+        tickHeight = 20;
+        Screen('DrawLine', window, gray, tickX, sliderY - tickHeight/2, tickX, sliderY + tickHeight/2, 3);
+        
+        % Draw number above tick
+        Screen('TextSize', window, 40);
+        numText = num2str(i);
+        [~, ~, textBounds] = DrawFormattedText(window, numText, 0, 0, black);
+        textWidth = textBounds(3) - textBounds(1);
+        DrawFormattedText(window, numText, tickX - textWidth/2, sliderY - 50, black);
+        
+        % Draw label below tick
+        Screen('TextSize', window, 22);
+        labelText = reverse_hebrew(labels{i});
+        [~, ~, labelBounds] = DrawFormattedText(window, labelText, 0, 0, gray);
+        labelWidth = labelBounds(3) - labelBounds(1);
+        DrawFormattedText(window, labelText, tickX - labelWidth/2, sliderY + 40, gray);
+    end
+    
+    % Show progress indicator at bottom
+    if nargin >= 5
+        Screen('TextSize', window, 28);
+        progress_text = sprintf('%d / %d', current_trial, total_trials);
+        DrawFormattedText(window, progress_text, 'center', screenHeight - 60, gray);
     end
 end
 

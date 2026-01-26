@@ -69,16 +69,16 @@ function practice_data = run_practice_phase(window, windowRect, dirs, config, vo
         'תרגול: דירוג הנאה\n\n\n' ...
         'כעת יושמע קטע מוזיקלי קצר.\n\n' ...
         'במהלך ההאזנה, יש לדרג את ההנאה שלך\n' ...
-        'באמצעות מקשי המספרים במקלדת (1-5).\n\n\n' ...
-        '1 = מוסיקה כלל לא נעימה\n' ...
-        '5 = מוסיקה נעימה מאוד\n\n\n' ...
+        'באמצעות מקשי המספרים במקלדת (1-4).\n\n\n' ...
+        '1 = כלל לא מהנה\n' ...
+        '2 = לא מהנה\n' ...
+        '3 = מהנה\n' ...
+        '4 = מהנה מאוד\n\n\n' ...
         'יש לדרג מהר ככל האפשר כשמופיעה הבקשה.\n\n' ...
         'לפני המוזיקה, יושמעו 8 פעימות מטרונום\n' ...
         'שיעזרו לך בזיהוי הקצב.\n\n' ...
-        'יש להתכונן על ידי הכנת האצבעות השלישית והשנייה ביד שמאל\n' ...
-        'על המקשים אחד ושתיים\n' ...
-        'והכנת האצבעות השנייה, השלישית והרביעית\n' ...
-        'על המקשים שלוש, שלוש ארבע וחמש\n\n' ...
+        'יש להתכונן על ידי הכנת היד הימנית על המקשים 1,2,3,4.\n' ...
+        'אין תשובה נכונה או לא נכונה, יש לדווח על תחושת ההנאה הסובייקטיבית\n' ...      
         'יש ללחוץ על מקש הרווח בשביל להמשיך'];
 
     show_ptb_text(window, windowRect, rating_instructions, true, 30);
@@ -150,10 +150,10 @@ function practice_data = run_practice_phase(window, windowRect, dirs, config, vo
     
     while repeat_practice
         tapping_instructions = [...
-            'תרגול: הקשה עם הקצב\n\n\n' ...
+            'תרגול: הקשה עם הפעמה\n\n\n' ...
             'מיד יושמעו מספר קטעי מוזיקה קצרים.\n\n' ...
-            'יש להקיש יחד עם הקצב באמצעות מכשיר התגובה.\n\n' ...
-            'יש להתאמץ להישאר מסונכרנים עם הקצב.\n\n\n' ...
+            'יש להקיש יחד עם הפעמה באמצעות מכשיר התגובה.\n\n' ...
+            'יש להתאמץ להישאר מסונכרנים עם הפעמה.\n\n\n' ...
             'לפני כל קטע, יושמעו 8 פעימות מטרונום שיעזרו לך בזיהוי הקצב.'];
         
         show_ptb_text(window, windowRect, tapping_instructions, true, 32);
@@ -464,7 +464,7 @@ function tap_times = run_practice_tapping_trial(window, windowRect, audio_data, 
             centerX, centerY - crossLength, centerX, centerY + crossLength, crossWidth);
         
         Screen('TextSize', window, 28);
-        DrawFormattedText(window, reverse_hebrew('הקישו עם הקצב'), 'center', centerY + 100, [100 100 100]);
+        DrawFormattedText(window, reverse_hebrew('הקישו עם הפעמה'), 'center', centerY + 100, [100 100 100]);
         
         Screen('Flip', window);
         
@@ -533,10 +533,8 @@ function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, wind
     
     ratings_collected = false(1, num_ratings);
     
-    % Rating prompt text
-    rating_prompt_line1 = 'דרגו את ההנאה שלכם (1-5)';
-    rating_prompt_line2 = '1 = מוסיקה כלל לא נעימה';
-    rating_prompt_line3 = '5 = מוסיקה נעימה מאוד';
+    % Rating prompt text (4-point scale)
+    rating_prompt_line1 = 'דרגו את ההנאה שלכם (1-4)';
     
     % Setup keyboard
     KbName('UnifyKeyNames');
@@ -545,7 +543,6 @@ function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, wind
     key2 = KbName('2@');
     key3 = KbName('3#');
     key4 = KbName('4$');
-    key5 = KbName('5%');
     
     % Initialize audio
     InitializePsychSound(1);
@@ -589,14 +586,10 @@ function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, wind
         if showing_rating_prompt
             % Show rating prompt
             Screen('TextSize', window, 40);
-            DrawFormattedText(window, reverse_hebrew(rating_prompt_line1), 'center', centerY - 80, black);
+            DrawFormattedText(window, reverse_hebrew(rating_prompt_line1), 'center', centerY * 0.3, black);
             
-            Screen('TextSize', window, 28);
-            DrawFormattedText(window, reverse_hebrew(rating_prompt_line2), 'center', centerY - 20, gray);
-            DrawFormattedText(window, reverse_hebrew(rating_prompt_line3), 'center', centerY + 20, gray);
-            
-            Screen('TextSize', window, 50);
-            DrawFormattedText(window, '1    2    3    4    5', 'center', centerY + 100, black);
+            % Draw visual slider
+            draw_visual_pleasure_slider_practice(window, windowRect, screenHeight);
             
             % Check for keyboard response
             [keyIsDown, ~, keyCode] = KbCheck(-1);
@@ -611,8 +604,6 @@ function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, wind
                     rating_value = 3;
                 elseif keyCode(key4)
                     rating_value = 4;
-                elseif keyCode(key5)
-                    rating_value = 5;
                 elseif keyCode(escapeKey)
                     ShowCursor;
                     sca;  % Close PsychToolbox window
@@ -678,4 +669,47 @@ function pleasure_data = run_practice_rating_trial(audio_data, sample_rate, wind
     
     PsychPortAudio('Stop', pahandle);
     PsychPortAudio('Close', pahandle);
+end
+
+
+function draw_visual_pleasure_slider_practice(window, windowRect, screenHeight)
+% Draw horizontal slider for practice
+
+    screenWidth = windowRect(3);
+    black = [0 0 0];
+    gray = [128 128 128];
+    
+    sliderY = screenHeight * 0.4;
+    sliderWidth = screenWidth * 0.6;
+    sliderLeft = (screenWidth - sliderWidth) / 2;
+    sliderRight = sliderLeft + sliderWidth;
+    
+    Screen('DrawLine', window, gray, sliderLeft, sliderY, sliderRight, sliderY, 3);
+    
+    labels = {'כלל לא מהנה', 'לא מהנה', 'מהנה', 'מהנה מאוד'};
+    
+    for i = 1:4
+        if i == 1
+            tickX = sliderLeft;
+        elseif i == 4
+            tickX = sliderRight;
+        else
+            tickX = sliderLeft + (i-1) * sliderWidth / 3;
+        end
+        
+        tickHeight = 20;
+        Screen('DrawLine', window, gray, tickX, sliderY - tickHeight/2, tickX, sliderY + tickHeight/2, 3);
+        
+        Screen('TextSize', window, 40);
+        numText = num2str(i);
+        [~, ~, textBounds] = DrawFormattedText(window, numText, 0, 0, black);
+        textWidth = textBounds(3) - textBounds(1);
+        DrawFormattedText(window, numText, tickX - textWidth/2, sliderY - 50, black);
+        
+        Screen('TextSize', window, 22);
+        labelText = reverse_hebrew(labels{i});
+        [~, ~, labelBounds] = DrawFormattedText(window, labelText, 0, 0, gray);
+        labelWidth = labelBounds(3) - labelBounds(1);
+        DrawFormattedText(window, labelText, tickX - labelWidth/2, sliderY + 40, gray);
+    end
 end

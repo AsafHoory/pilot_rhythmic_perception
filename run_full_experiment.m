@@ -131,7 +131,7 @@ function run_full_experiment()
         
         %% ====== WELCOME SCREEN ======
         % Screen 1: Welcome title (large)
-        show_ptb_text(window, windowRect, '!ברוכים הבאים לניסוי', true, 52);
+        show_ptb_text(window, windowRect, 'ברוכים הבאים לניסוי.', true, 52);
         
         % Screen 2: Experiment overview
         overview_text = [...
@@ -150,14 +150,15 @@ function run_full_experiment()
             fprintf('Calibration skipped. Using default volume: 50%%\n');
         end
         
-        %% ====== PRACTICE PHASE ======
-        practice_data = struct();
-        if config.has_practice
-            practice_data = run_practice_phase(window, windowRect, dirs, config, volume);
-        end
-        
         %% ====== PART 1: CONTINUOUS RATING ======
         fprintf('\n--- Starting Part 1: Continuous Rating ---\n');
+        
+        % Run rating practice immediately before rating task
+        practice_data = struct();
+        practice_data.rating = struct();
+        if config.has_practice
+            practice_data.rating = run_rating_practice(window, windowRect, dirs, config, volume);
+        end
         
         rating_data = run_part1_continuous_rating(window, windowRect, song_list, params);
         
@@ -165,13 +166,24 @@ function run_full_experiment()
         save(fullfile(params.log_folder, [results_base '_part1_rating.mat']), 'rating_data', '-v7.3');
         fprintf('Part 1 data saved.\n');
         
-        %% ====== BREAK BETWEEN PARTS ======
-        break_text = 'יש ללחוץ על מקש הרווח כאשר ברצונך להתחיל את חלק 2';
+        %% ====== REST PERIOD BETWEEN PARTS ======
+        rest_text = [...
+            'סיימת את חלק הדירוג!\n\n\n' ...
+            'כעת זה הזמן לנוח קצת.\n\n' ...
+            'לאחר המנוחה י לקרוא לנסיין.\n\n\n' ...
+            'הנסיין יסביר לך על החלק הבא.'];
         
-        show_ptb_text(window, windowRect, break_text, true, 38);
+        show_ptb_text(window, windowRect, rest_text, true, 36);
+
         
         %% ====== PART 2: TAPPING ======
         fprintf('\n--- Starting Part 2: Tapping ---\n');
+        
+        % Run tapping practice immediately before tapping task
+        practice_data.tapping = struct();
+        if config.has_practice
+            practice_data.tapping = run_tapping_practice(window, windowRect, dirs, config, volume, params);
+        end
         
         % Re-randomize song list for Part 2
         song_list.randomized_list = song_list.randomized_list(randperm(length(song_list.randomized_list)));

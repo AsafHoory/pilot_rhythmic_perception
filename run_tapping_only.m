@@ -115,7 +115,14 @@ function run_tapping_only()
         HideCursor(window);
         
         %% ====== WELCOME ======
-        show_ptb_text(window, windowRect, 'חלק 2: הקשה עם הקצב', true, 48);
+        show_ptb_text(window, windowRect, 'חלק 2: הקשה עם הפעמה', true, 48);
+        
+        %% ====== OPTIONAL: PRACTICE PHASE ======
+        % Run tapping practice before main task
+        practice_data = struct();
+        if config.has_practice
+            practice_data.tapping = run_tapping_practice(window, windowRect, dirs, config, params.volume, params);
+        end
         
         %% ====== TAPPING PHASE ======
         fprintf('\n--- Starting Part 2: Tapping ---\n');
@@ -130,9 +137,8 @@ function run_tapping_only()
         ExperimentInfo.end_time = datetime('now');
         ExperimentInfo.tapping_data = tapping_data;
         
-        % Create dummy rating_data and practice_data for export function
+        % Create dummy rating_data for export function
         rating_data = struct([]);
-        practice_data = struct();
         
         export_data_to_csv(params.log_folder, results_base, rating_data, tapping_data, ExperimentInfo, practice_data);
         

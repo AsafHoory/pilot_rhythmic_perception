@@ -2,7 +2,7 @@ function rating_data = run_part1_continuous_rating(window, windowRect, song_list
 % RUN_PART1_CONTINUOUS_RATING - Part 1 of the experiment
 %
 % Discrete pleasure rating while listening to music.
-% Participant uses keyboard (1-5) to rate pleasure at specific intervals.
+% Participant uses keyboard (1-4) to rate pleasure at specific intervals.
 % Rating prompts appear in the middle of each of 10 parts of each excerpt.
 %
 % Inputs:
@@ -14,31 +14,56 @@ function rating_data = run_part1_continuous_rating(window, windowRect, song_list
 % Output:
 %   rating_data - Struct array with rating data for each trial
 
+    % #region agent log
+    try
+        fid = fopen('c:\Users\LENOVO\Desktop\thesis\pilot_rhythmic_perception\.cursor\debug.log', 'a');
+        fprintf(fid, '%s\n', jsonencode(struct('location', 'run_part1_continuous_rating.m:17', 'message', 'Function entry', 'data', struct('has_window', ~isempty(window), 'has_params', ~isempty(params)), 'timestamp', posixtime(datetime('now')), 'sessionId', 'debug-session', 'hypothesisId', 'H5')));
+        fclose(fid);
+    catch
+    end
+    % #endregion
+
     % Initialize output
     rating_data = struct;
     
+    % #region agent log
+    try
+        fid = fopen('c:\Users\LENOVO\Desktop\thesis\pilot_rhythmic_perception\.cursor\debug.log', 'a');
+        fprintf(fid, '%s\n', jsonencode(struct('location', 'run_part1_continuous_rating.m:20', 'message', 'Before string concatenation', 'data', struct('rating_data_initialized', isstruct(rating_data)), 'timestamp', posixtime(datetime('now')), 'sessionId', 'debug-session', 'hypothesisId', 'H2')));
+        fclose(fid);
+    catch
+    end
+    % #endregion
+    
     % Instructions for Part 1
-    instructions_part1 = [...
+    instructions_part1 =  [...
         'חלק 1: דירוג הנאה\n\n\n' ...
         'בחלק זה, יושמעו קטעי מוזיקה.\n\n' ...
-        'לפני כל קטע, יושמעו 8 פעימות מטרונום\n' ...
-        'שיעזרו לך בזיהוי הקצב.\n\n' ...
-        'במהלך ההאזנה, יש לדרג את ההנאה שלך\n' ...
-        'באמצעות מקשי המספרים במקלדת (1-5).\n\n\n' ...
-        '1 = מוסיקה כלל לא נעימה\n' ...
-        '5 = מוסיקה נעימה מאוד\n\n\n' ...
-        'יש לדרג מהר ככל האפשר כשמופיעה הבקשה\n' ...
+        'לפני כל קטע, יושמעו 8 פעימות מטרונום.\n\n' ... 
+        'במהלך ההאזנה, מעת לעת יופיע מסך בו יהיה עליך לדרג את הנאתך\n' ...
+        'יש לדווח כיצד המוזיקה גורמת לך להרגיש ברגע שמופיע המסך בסולם בין (1-4) כאשר:\n' ...
+        '1 = נטרלי\n' ...
+        '2 = הנאה במידה נמוכה\n' ...
+        '3 = הנאה במידה רבה\n' ...
+        '4 = שיא של הנאה\n\n\n' ...
+        'יש לדרג מהר ככל האפשר כשמופיעה הבקשה.\n' ...
+        'אין תשובה נכונה או לא נכונה, יש לדווח על תחושת ההנאה הסובייקטיבית.\n' ...      
         'יש ללחוץ על מקש הרווח בשביל להמשיך.'];
     
-    show_ptb_text(window, windowRect, instructions_part1, true, 34);
+    
+    % #region agent log
+    try
+        fid = fopen('c:\Users\LENOVO\Desktop\thesis\pilot_rhythmic_perception\.cursor\debug.log', 'a');
+        fprintf(fid, '%s\n', jsonencode(struct('location', 'run_part1_continuous_rating.m:34', 'message', 'After string concatenation', 'data', struct('instructions_created', ~isempty(instructions_part1), 'instructions_size', size(instructions_part1)), 'timestamp', posixtime(datetime('now')), 'sessionId', 'debug-session', 'hypothesisId', 'H1')));
+        fclose(fid);
+    catch
+    end
+    % #endregion
+    
+    show_ptb_text(window, windowRect, instructions_part1, true, 30);
     
     % Ready screen
-    ready_text = [...
-        'השיר הראשון יתחיל בקרוב.\n\n\n' ...
-        'יש להתכונן על ידי הכנת האצבעות השלישית והשנייה ביד שמאל\n' ...
-        'על הספרות אחד ושתיים\n\n' ... 
-        'והכנת האצבעות השנייה, השלישית והרביעית ביד ימין\n' ...
-        'על הספרות שלוש, ארבע וחמש'];
+    ready_text = 'יש להכין את יד ימין על הספרות 1, 2, 3, 4';
     show_ptb_text(window, windowRect, ready_text, true, 32);
     
     % Loop through songs
@@ -113,6 +138,11 @@ function rating_data = run_part1_continuous_rating(window, windowRect, song_list
             end
         end
         
+        % Show pre-trial instruction
+        pretrial_text = ['יש להתמקד בצלב אשר יופיע במרכז המסך.\n' ...
+                        'יש ללחוץ על מקש הרווח בשביל להתחיל.'];
+        show_ptb_text(window, windowRect, pretrial_text, true, 32);
+        
         % Show fixation before song
         show_ptb_fixation(window, windowRect, params.blank_time);
                 
@@ -125,10 +155,10 @@ function rating_data = run_part1_continuous_rating(window, windowRect, song_list
         end
         
         if is_tempo_change
-            % Use custom rating times for tempo-change stimuli
-            pleasure_data = get_discrete_pleasure_rating_custom(y, Fs, window, windowRect, volume, custom_rating_times, song_duration, bpm);
+            % Use custom rating times for tempo-change stimuli (Glass)
+            pleasure_data = get_discrete_pleasure_rating_custom(y, Fs, window, windowRect, volume, custom_rating_times, song_duration, bpm, true, songName);
         else
-            % Standard rating with 10-part division
+            % Standard rating with 3 prompts per level (plus2, middle, minus2)
             pleasure_data = get_discrete_pleasure_rating(y, Fs, window, windowRect, volume, bpm, num_beats);
         end
         
@@ -155,7 +185,7 @@ function rating_data = run_part1_continuous_rating(window, windowRect, song_list
         
         % Brief break screen between songs
         if i < length(song_list.randomized_list)
-            break_msg = sprintf('שיר %d מתוך %d הושלם.\n\n\nיש ללחוץ על מקש הרווח בשביל להתקדם לשיר הבא.', ...
+            break_msg = sprintf('קטע מוסיקלי %d מתוך %d הושלם.\n\n\nיש ללחוץ על מקש הרווח בשביל להתקדם לקטע הבא.', ...
                 i, length(song_list.randomized_list));
             show_ptb_text(window, windowRect, break_msg, true, 36);
         end
@@ -165,7 +195,7 @@ function rating_data = run_part1_continuous_rating(window, windowRect, song_list
     completion_text = [...
         'חלק 1 הושלם!\n\n\n' ...
         'סיימת את משימת הדירוג.\n\n\n' ...
-        'יש ללחוץ על מקש הרווח בשביל לקבל הוראות נוספות.'];
+        'יש ללחוץ על מקש הרווח בשביל להמשיך.'];
     show_ptb_text(window, windowRect, completion_text, true, 38);
 end
 

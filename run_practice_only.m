@@ -86,7 +86,18 @@ function run_practice_only()
         show_ptb_text(window, windowRect, 'שלב התרגול', true, 48);
         
         %% ====== PRACTICE PHASE ======
-        practice_data = run_practice_phase(window, windowRect, dirs, config, volume);
+        % Create params structure for tapping practice
+        params.blank_time = config.blank_time;
+        params.volume = volume;
+        
+        % Initialize practice data structure
+        practice_data = struct();
+        
+        % Run rating practice
+        practice_data.rating = run_rating_practice(window, windowRect, dirs, config, volume);
+        
+        % Run tapping practice
+        practice_data.tapping = run_tapping_practice(window, windowRect, dirs, config, volume, params);
         
         %% ====== SAVE PRACTICE DATA ======
         results_base = sprintf('%s_session%d_practice', participant_id, session);
