@@ -18,6 +18,9 @@ function dirs = get_directories()
     % Practice folder (practice excerpts)
     dirs.practice = fullfile(dirs.base, 'Practice_stimuli');
     
+    % Practice experimenter folder (experimenter demonstration)
+    dirs.practice_experimenter = fullfile(dirs.base, 'practice_experimenter');
+    
     % Calibration folder (WAV files)
     dirs.Calibration_stimuli = fullfile(dirs.base, 'Calibration_stimuli');
     

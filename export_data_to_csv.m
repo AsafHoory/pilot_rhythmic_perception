@@ -43,14 +43,11 @@ function export_data_to_csv(output_folder, results_base, rating_data, tapping_da
                     rating_rows{row_idx, 5} = practice_data.rating(i).pleasure_timestamps(s);
                     rating_rows{row_idx, 6} = practice_data.rating(i).pleasure_ratings(s);
                     
-                    % Add rating appearance time for practice (if available)
-                    if isfield(practice_data.rating(i), 'rating_appearance_times') && s <= length(practice_data.rating(i).rating_appearance_times)
-                        rating_rows{row_idx, 7} = practice_data.rating(i).rating_appearance_times(s);
-                    else
-                        rating_rows{row_idx, 7} = NaN;
-                    end
-                    
+                    % Add rating appearance times for practice
+                    rating_rows{row_idx, 7} = NaN;  % planned (practice uses fixed times)
                     rating_rows{row_idx, 8} = true;  % is_practice
+                    rating_rows{row_idx, 9} = 'practice';  % rating_type
+                    rating_rows{row_idx, 10} = NaN;  % actual (not tracked in practice)
                     row_idx = row_idx + 1;
                 end
             end
@@ -69,14 +66,28 @@ function export_data_to_csv(output_folder, results_base, rating_data, tapping_da
                 rating_rows{row_idx, 5} = rating_data(i).pleasure_timestamps(s);
                 rating_rows{row_idx, 6} = rating_data(i).pleasure_ratings(s);
                 
-                % Add rating appearance time (when prompt was shown)
-                if isfield(rating_data(i), 'rating_appearance_times') && s <= length(rating_data(i).rating_appearance_times)
-                    rating_rows{row_idx, 7} = rating_data(i).rating_appearance_times(s);
+                % Add rating appearance times (planned and actual)
+                if isfield(rating_data(i), 'rating_appearance_times_planned') && s <= length(rating_data(i).rating_appearance_times_planned)
+                    rating_rows{row_idx, 7} = rating_data(i).rating_appearance_times_planned(s);
                 else
                     rating_rows{row_idx, 7} = NaN;
                 end
                 
+                if isfield(rating_data(i), 'rating_appearance_times_actual') && s <= length(rating_data(i).rating_appearance_times_actual)
+                    rating_rows{row_idx, 10} = rating_data(i).rating_appearance_times_actual(s);
+                else
+                    rating_rows{row_idx, 10} = NaN;
+                end
+                
                 rating_rows{row_idx, 8} = false;  % is_practice
+                
+                % Add rating type (plus2 or minus2)
+                if isfield(rating_data(i), 'rating_types') && s <= length(rating_data(i).rating_types)
+                    rating_rows{row_idx, 9} = rating_data(i).rating_types{s};
+                else
+                    rating_rows{row_idx, 9} = 'unknown';
+                end
+                
                 row_idx = row_idx + 1;
             end
         end
@@ -84,7 +95,7 @@ function export_data_to_csv(output_folder, results_base, rating_data, tapping_da
     
     if ~isempty(rating_rows)
         rating_table = cell2table(rating_rows, 'VariableNames', ...
-            {'participant', 'session', 'trial', 'song_name', 'timestamp_sec', 'pleasure_rating', 'rating_appearance_time_sec', 'is_practice'});
+            {'participant', 'session', 'trial', 'song_name', 'timestamp_sec', 'pleasure_rating', 'rating_appearance_planned_sec', 'is_practice', 'rating_type', 'rating_appearance_actual_sec'});
         writetable(rating_table, rating_csv_path);
         fprintf('  Saved: %s\n', rating_csv_path);
     else
@@ -136,9 +147,13 @@ function export_data_to_csv(output_folder, results_base, rating_data, tapping_da
                     tap_rows{row_idx, 6} = num_beats;
                     tap_rows{row_idx, 7} = t;  % tap number
                     tap_rows{row_idx, 8} = trial_data.tap_times(t);
-                    tap_rows{row_idx, 9} = ground_truth_str;
-                    tap_rows{row_idx, 10} = true;  % is_practice
-                    row_idx = row_idx + 1;
+                tap_rows{row_idx, 9} = ground_truth_str;
+                tap_rows{row_idx, 10} = true;  % is_practice
+                
+                % Add difficulty rating (only for main experiment, not practice)
+                tap_rows{row_idx, 11} = NaN;
+                
+                row_idx = row_idx + 1;
                 end
             else
                 % Record trial with no taps
@@ -152,6 +167,7 @@ function export_data_to_csv(output_folder, results_base, rating_data, tapping_da
                 tap_rows{row_idx, 8} = NaN;
                 tap_rows{row_idx, 9} = ground_truth_str;
                 tap_rows{row_idx, 10} = true;
+                tap_rows{row_idx, 11} = NaN;
                 row_idx = row_idx + 1;
             end
         end
@@ -196,6 +212,14 @@ function export_data_to_csv(output_folder, results_base, rating_data, tapping_da
                 tap_rows{row_idx, 8} = trial_data.tap_times(t);
                 tap_rows{row_idx, 9} = ground_truth_str;
                 tap_rows{row_idx, 10} = false;  % is_practice
+                
+                % Add difficulty rating (same for all taps in a trial)
+                if isfield(trial_data, 'difficulty_rating')
+                    tap_rows{row_idx, 11} = trial_data.difficulty_rating;
+                else
+                    tap_rows{row_idx, 11} = NaN;
+                end
+                
                 row_idx = row_idx + 1;
             end
         else
@@ -210,14 +234,21 @@ function export_data_to_csv(output_folder, results_base, rating_data, tapping_da
             tap_rows{row_idx, 8} = NaN;
             tap_rows{row_idx, 9} = ground_truth_str;
             tap_rows{row_idx, 10} = false;
+            
+            % Add difficulty rating
+            if isfield(trial_data, 'difficulty_rating')
+                tap_rows{row_idx, 11} = trial_data.difficulty_rating;
+            else
+                tap_rows{row_idx, 11} = NaN;
+            end
+            
             row_idx = row_idx + 1;
         end
     end
     
     if ~isempty(tap_rows)
         tapping_table = cell2table(tap_rows, 'VariableNames', ...
-            {'participant', 'session', 'trial', 'song_name', 'bpm', 'num_beats', ...
-             'tap_number', 'tap_time_sec', 'ground_truth_beats', 'is_practice'});
+            {'participant', 'session', 'trial', 'song_name', 'bpm', 'num_beats', 'tap_number', 'tap_time_sec', 'ground_truth_beats', 'is_practice', 'difficulty_rating'});
         writetable(tapping_table, tapping_csv_path);
         fprintf('  Saved: %s\n', tapping_csv_path);
     else
@@ -276,6 +307,7 @@ function export_data_to_csv(output_folder, results_base, rating_data, tapping_da
             
             summary_rows{row_idx, 10} = NaN;  % mean_pleasure (not for tapping)
             summary_rows{row_idx, 11} = true;  % is_practice
+            summary_rows{row_idx, 12} = NaN;  % difficulty_rating (not for practice)
             
             row_idx = row_idx + 1;
         end
@@ -334,13 +366,20 @@ function export_data_to_csv(output_folder, results_base, rating_data, tapping_da
         
         summary_rows{row_idx, 11} = false;  % is_practice
         
+        % Difficulty rating (from tapping)
+        if i <= n_tapping_trials && isfield(tapping_data(i), 'difficulty_rating')
+            summary_rows{row_idx, 12} = tapping_data(i).difficulty_rating;
+        else
+            summary_rows{row_idx, 12} = NaN;
+        end
+        
         row_idx = row_idx + 1;
     end
     
     if ~isempty(summary_rows)
         summary_table = cell2table(summary_rows, 'VariableNames', ...
             {'participant', 'session', 'trial', 'song_name', 'bpm', 'num_beats', ...
-             'num_taps', 'mean_iti_sec', 'std_iti_sec', 'mean_pleasure', 'is_practice'});
+             'num_taps', 'mean_iti_sec', 'std_iti_sec', 'mean_pleasure', 'is_practice', 'difficulty_rating'});
         writetable(summary_table, summary_csv_path);
         fprintf('  Saved: %s\n', summary_csv_path);
     else

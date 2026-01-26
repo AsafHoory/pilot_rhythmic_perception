@@ -37,8 +37,8 @@ function show_ptb_text(window, windowRect, text_content, wait_for_key, font_size
     % Reverse Hebrew text for correct display
     reversed_text = reverse_hebrew(text_content);
     
-    % Draw centered text
-    DrawFormattedText(window, reversed_text, 'center', 'center', text_color);
+    % Draw centered text with increased line spacing (1.5x default)
+    DrawFormattedText(window, reversed_text, 'center', 'center', text_color, [], [], [], 1.5);
     
     % Add instruction at the BOTTOM of the screen (in Hebrew, reversed)
     if wait_for_key
