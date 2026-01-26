@@ -117,6 +117,13 @@ function run_rating_only()
         %% ====== WELCOME ======
         show_ptb_text(window, windowRect, 'חלק 1: דירוג הנאה', true, 48);
         
+        %% ====== OPTIONAL: PRACTICE PHASE ======
+        % Run rating practice before main task
+        practice_data = struct();
+        if config.has_practice
+            practice_data.rating = run_rating_practice(window, windowRect, dirs, config, params.volume);
+        end
+        
         %% ====== RATING PHASE ======
         fprintf('\n--- Starting Part 1: Rating ---\n');
         
@@ -130,9 +137,8 @@ function run_rating_only()
         ExperimentInfo.end_time = datetime('now');
         ExperimentInfo.rating_data = rating_data;
         
-        % Create dummy tapping_data and practice_data for export function
+        % Create dummy tapping_data for export function
         tapping_data = struct([]);
-        practice_data = struct();
         
         export_data_to_csv(params.log_folder, results_base, rating_data, tapping_data, ExperimentInfo, practice_data);
         

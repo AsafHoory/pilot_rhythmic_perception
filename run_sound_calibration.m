@@ -15,10 +15,11 @@ function volume = run_sound_calibration(window, windowRect, dirs)
     %% === INSTRUCTIONS ===
     instructions = [...
         'לפני שנתחיל, יש לכוון את עוצמת הצליל לעוצמה הנוחה לך.\n\n' ...
-        'כעת תשמעו קטע מוזיקה לדוגמה.\n' ...
-        'השתמשו בעכבר כדי לכוון את עוצמת הצליל לרמה נוחה.\n\n' ...
-        'הזיזו שמאלה להפחתת עוצמה.\n' ...
-        'הזיזו ימינה להגברת עוצמה.'];
+        'כעת יושמע קטע מוזיקה לדוגמה.\n' ...
+        'יש להשתמש בעכבר כדי לכוון את עוצמת הצליל לרמה נוחה.\n\n' ...
+        'יש להזיז שמאלה להפחתת עוצמה.\n' ...
+        'יש להזיז ימינה להגברת עוצמה.\n\n' ...
+        'יש ללחוץ על מקש הרווח בשביל להמשיך.'];
     
     show_ptb_text(window, windowRect, instructions, true, 32);
     
@@ -81,7 +82,7 @@ function volume = run_sound_calibration(window, windowRect, dirs)
     spaceKey = KbName('space');
     
     %% === WAIT FOR USER TO START CALIBRATION ===
-    show_ptb_text(window, windowRect, 'יש ללחוץ על מקש הרווח בשביל להתחיל את הכיול', true, 40);
+    show_ptb_text(window, windowRect, 'יש ללחוץ על מקש הרווח בשביל להתחיל את הכיול.', true, 40);
     
     % Start looped playback AFTER user presses space (so audio starts with calibration)
     PsychPortAudio('Start', pahandle, 0, 0, 1);  % 0 = infinite loop
@@ -168,30 +169,9 @@ function volume = run_sound_calibration(window, windowRect, dirs)
     PsychPortAudio('Stop', pahandle);
     PsychPortAudio('Close', pahandle);
     
-    % Confirmation - wait for spacebar
-    Screen('FillRect', window, white);
-    Screen('TextSize', window, 36);
-    DrawFormattedText(window, reverse_hebrew(sprintf('העוצמה נקבעה ל %d%%', round(volume * 100))), ...
-        'center', 'center', black);
-    
-    % Add instruction to press space
-    Screen('TextSize', window, 24);
-    DrawFormattedText(window, reverse_hebrew('יש ללחוץ על מקש הרווח בשביל להמשיך'), ...
-        'center', screenHeight - 80, gray);
-    
-    Screen('Flip', window);
-    
-    % Wait for any key press
-    ListenChar(2);  % Capture keyboard for PTB
-    FlushEvents('keyDown');
-    while ~KbCheck
-        WaitSecs(0.01);
-    end
-    while KbCheck
-        WaitSecs(0.01);
-    end
-    ListenChar(0);  % Release keyboard
-    WaitSecs(0.1);
+    % Confirmation message - wait for spacebar
+    confirmation_text = sprintf('העוצמה נקבעה ל %d%%\n\n\nיש ללחוץ על מקש הרווח בשביל להמשיך', round(volume * 100));
+    show_ptb_text(window, windowRect, confirmation_text, true, 36);
     fprintf('Calibration complete. Volume: %.0f%%\n', volume * 100);
 end
 

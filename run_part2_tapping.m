@@ -21,23 +21,18 @@ function tapping_data = run_part2_tapping(window, windowRect, song_list, params)
     
     % Instructions for Part 2
     instructions_part2 = [...
-        'חלק 2: הקשה עם הקצב\n\n\n' ...
-        'בחלק זה, יושמעו אותם קטעי מוזיקה.\n\n' ...
-        'המשימה שלך היא להקיש יחד עם הקצב.\n\n' ...
+        'חלק 2 הקשה עם הפעמה\n\n\n' ...
+        'בחלק זה, יושמעו אותם קטעי מוזיקה כמו בחלק הדירוג.\n\n' ...
+        'המשימה שלך היא להקיש יחד עם הפעמה.\n\n' ...
         'לפני כל קטע, יושמעו 8 פעימות מטרונום\n' ...
-        'שיעזרו לך בזיהוי הקצב.\n\n' ...
-        'יש להשתמש באצבע בשביל להקיש על מכשיר התגובה\n' ...
-        'בסנכרון עם קצב המוזיקה.\n\n\n' ...
-        'יש לנסות להיות מדויק ככל האפשר בהקשה.'];
+        'שיעזרו לך בזיהוי הפעמה.\n\n' ...
+        'יש להשתמש באצבע בשביל להקיש על מכשיר התגובה בסנכרון עם פעמת המוזיקה\n' ...
+        'יש לנסות לדייק ככל האפשר בהקשה.'];
     
     show_ptb_text(window, windowRect, instructions_part2, true, 34);
     
-    % Ready screen
-    ready_text = [...
-        'יש להכונן!\n\n\n' ...
-        'השיר הראשון יתחיל בקרוב.\n\n\n' ...
-        'יש ללחוץ על מקש הרווח בשביל להתחיל.'];
-    show_ptb_text(window, windowRect, ready_text, true, 36);
+    % Ready screen (removed redundant text - pre-trial instruction handles this)
+    % show_ptb_text(window, windowRect, ready_text, true, 36);
     
     %% === INITIALIZE MIDI DEVICE ===
     midi_device = [];
@@ -136,6 +131,12 @@ function tapping_data = run_part2_tapping(window, windowRect, song_list, params)
                 i, songName, bpm, num2str(num_beats), song_duration);
         end
         
+        % Show instruction before trial
+        trial_instruction = ['יש להתמקד בצלב אשר יופיע במרכז המסך.\n' ...
+                            'יש ללחוץ על מקש הרווח בשביל להתחיל.'];
+        show_ptb_text(window, windowRect, trial_instruction, true, 32);
+    
+        
         % Show fixation before song
         show_ptb_fixation(window, windowRect, params.blank_time);
         
@@ -212,7 +213,7 @@ function tapping_data = run_part2_tapping(window, windowRect, song_list, params)
                 centerX, centerY - crossLength, centerX, centerY + crossLength, crossWidth);
             
             Screen('TextSize', window, 28);
-            DrawFormattedText(window, reverse_hebrew('הקישו עם הקצב'), 'center', centerY + 150, [100 100 100]);
+            DrawFormattedText(window, reverse_hebrew('הקישו עם הפעמה'), 'center', centerY + 150, [100 100 100]);
             
             Screen('Flip', window);
             
@@ -241,6 +242,9 @@ function tapping_data = run_part2_tapping(window, windowRect, song_list, params)
         PsychPortAudio('Stop', pahandle);
         PsychPortAudio('Close', pahandle);
         
+        % Get difficulty rating after each trial
+        difficulty_rating = get_tapping_difficulty_rating(window, windowRect);
+        
         % Save trial data
         tapping_data(i).trial = i;
         tapping_data(i).song_path = songPath;
@@ -253,6 +257,7 @@ function tapping_data = run_part2_tapping(window, windowRect, song_list, params)
         tapping_data(i).tap_source = 'MIDI';
         tapping_data(i).num_taps = length(tap_times);
         tapping_data(i).is_tempo_change = is_tempo_change;
+        tapping_data(i).difficulty_rating = difficulty_rating;
         
         % Calculate ground truth beats
         if is_tempo_change
@@ -285,7 +290,7 @@ function tapping_data = run_part2_tapping(window, windowRect, song_list, params)
         
         % Break screen between songs
         if i < length(song_list.randomized_list)
-            break_msg = sprintf('שיר %d מתוך %d הושלם.\n\n\nיש ללחוץ על מקש הרווח בשביל לעבור לשיר הבא.', ...
+            break_msg = sprintf('קטע מוסיקלי %d מתוך %d הושלם.\n\n\nיש ללחוץ על מקש הרווח בשביל לעבור לקטע הבא.', ...
                 i, length(song_list.randomized_list));
             show_ptb_text(window, windowRect, break_msg, true, 36);
         end
@@ -428,5 +433,137 @@ function result = conditional_str(condition, true_str, false_str)
         result = true_str;
     else
         result = false_str;
+    end
+end
+
+
+function difficulty_rating = get_tapping_difficulty_rating(window, windowRect)
+% GET_TAPPING_DIFFICULTY_RATING - Ask participant how hard it was to tap
+%
+% Shows the question "עד כמה קשה היה לך לתופף עם הקטע" with a slider
+%
+% Inputs:
+%   window      - PTB window pointer
+%   windowRect  - Screen rectangle
+%
+% Output:
+%   difficulty_rating - Rating from 1-4 (1=very easy, 4=very hard)
+
+    screenWidth = windowRect(3);
+    screenHeight = windowRect(4);
+    centerY = screenHeight / 2;
+    
+    white = [255 255 255];
+    black = [0 0 0];
+    gray = [128 128 128];
+    
+    % Question text
+    question_text = 'עד כמה קשה היה לך לתופף עם הקטע?';
+    
+    % Setup keyboard
+    KbName('UnifyKeyNames');
+    escapeKey = KbName('ESCAPE');
+    key1 = KbName('1!');
+    key2 = KbName('2@');
+    key3 = KbName('3#');
+    key4 = KbName('4$');
+    
+    % Wait for rating
+    rated = false;
+    difficulty_rating = NaN;
+    
+    while ~rated
+        % Draw screen
+        Screen('FillRect', window, white);
+        
+        % Show question
+        Screen('TextSize', window, 40);
+        DrawFormattedText(window, reverse_hebrew(question_text), 'center', centerY * 0.3, black);
+        
+        % Draw slider for difficulty rating
+        draw_difficulty_slider(window, windowRect, screenHeight);
+        
+        Screen('Flip', window);
+        
+        % Check for keyboard response
+        [keyIsDown, ~, keyCode] = KbCheck(-1);
+        
+        if keyIsDown
+            if keyCode(key1)
+                difficulty_rating = 1;
+                rated = true;
+            elseif keyCode(key2)
+                difficulty_rating = 2;
+                rated = true;
+            elseif keyCode(key3)
+                difficulty_rating = 3;
+                rated = true;
+            elseif keyCode(key4)
+                difficulty_rating = 4;
+                rated = true;
+            elseif keyCode(escapeKey)
+                ShowCursor;
+                sca;
+                error('User aborted experiment (ESC pressed)');
+            end
+        end
+        
+        WaitSecs(0.016);
+    end
+    
+    % Wait for key release (no feedback shown)
+    while KbCheck(-1)
+        WaitSecs(0.01);
+    end
+end
+
+
+function draw_difficulty_slider(window, windowRect, screenHeight)
+% DRAW_DIFFICULTY_SLIDER - Draw horizontal slider for difficulty rating
+%
+% 1 = קל מאוד (very easy)
+% 2 = קל (easy)
+% 3 = קשה (hard)
+% 4 = קשה מאוד (very hard)
+
+    screenWidth = windowRect(3);
+    black = [0 0 0];
+    gray = [128 128 128];
+    
+    sliderY = screenHeight * 0.4;
+    sliderWidth = screenWidth * 0.6;
+    sliderLeft = (screenWidth - sliderWidth) / 2;
+    sliderRight = sliderLeft + sliderWidth;
+    
+    % Draw horizontal line
+    Screen('DrawLine', window, gray, sliderLeft, sliderY, sliderRight, sliderY, 3);
+    
+    % Labels for 4 levels (reversed: 1=easy, 4=hard)
+    labels = {'קל מאוד', 'קל', 'קשה', 'קשה מאוד'};
+    
+    % Draw 4 tick marks and labels
+    for i = 1:4
+        if i == 1
+            tickX = sliderLeft;
+        elseif i == 4
+            tickX = sliderRight;
+        else
+            tickX = sliderLeft + (i-1) * sliderWidth / 3;
+        end
+        
+        tickHeight = 20;
+        Screen('DrawLine', window, gray, tickX, sliderY - tickHeight/2, tickX, sliderY + tickHeight/2, 3);
+        
+        Screen('TextSize', window, 40);
+        numText = num2str(i);
+        [~, ~, textBounds] = DrawFormattedText(window, numText, 0, 0, black);
+        textWidth = textBounds(3) - textBounds(1);
+        DrawFormattedText(window, numText, tickX - textWidth/2, sliderY - 50, black);
+        
+        Screen('TextSize', window, 22);
+        labelText = reverse_hebrew(labels{i});
+        [~, ~, labelBounds] = DrawFormattedText(window, labelText, 0, 0, gray);
+        labelWidth = labelBounds(3) - labelBounds(1);
+        DrawFormattedText(window, labelText, tickX - labelWidth/2, sliderY + 40, gray);
     end
 end
